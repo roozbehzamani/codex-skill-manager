@@ -1,0 +1,5 @@
+{
+  "repositories": [
+    { "path": "../my-skill-repo", "skillSource": "skills" }
+  ]
+}

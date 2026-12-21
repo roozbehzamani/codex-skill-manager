@@ -1,0 +1,63 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-installer
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist/Codex-Skill-Manager-Setup-*.exe
+            dist/Codex-Skill-Manager-Setup-*.exe.blockmap
+            dist/latest.yml
+
+  publish:
+    needs: build
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-installer
+          path: release
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          installers=(release/Codex-Skill-Manager-Setup-*-x64.exe)
+          if [[ ${#installers[@]} != 1 ]]; then exit 1; fi
+          installer=${installers[0]}
+          version=${installer#release/Codex-Skill-Manager-Setup-}
+          version=${version%-x64.exe}
+          test -s "$installer.blockmap" && test -s release/latest.yml
+          gh release create "v$version" "$installer" "$installer.blockmap" release/latest.yml \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$version" --generate-notes

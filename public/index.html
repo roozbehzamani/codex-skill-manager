@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f4">
+  <title>مدیریت اسکیل‌های Codex</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/locale.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>کتابخانه اسکیل‌ها</span>
+      </a>
+      <div class="topbar-actions">
+        <span class="local-mark"><span class="dot" aria-hidden="true"></span> پنل محلی</span>
+        <label for="language" class="sr-only">زبان</label><select id="language"><option value="fa">فارسی</option><option value="en">English</option></select>
+        <button id="open-update" class="button topbar-settings" type="button" hidden>آپدیت برنامه</button>
+        <button id="open-settings" class="button topbar-settings" type="button" hidden>تنظیمات مسیرها</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <h1 id="title">مدیریت اسکیل‌های <bdi>Codex</bdi></h1>
+        <p>اسکیل‌های نصب‌شده، وضعیت فعال بودن و فایل‌های هر اسکیل را یک‌جا ببینید.</p>
+      </div>
+      <div class="workspace">
+        <label for="project">فضای کاری</label>
+        <div class="workspace-control">
+          <select id="project" disabled></select>
+          <button id="refresh" class="button icon-button" type="button" title="بازخوانی فهرست" aria-label="بازخوانی فهرست">↻</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="آمار اسکیل‌ها">
+      <button class="stat selected" data-status="all" aria-pressed="true" type="button">
+        <span class="stat-symbol all-symbol" aria-hidden="true">▦</span><span class="stat-label">همه اسکیل‌ها<strong id="count-all">—</strong></span>
+      </button>
+      <button class="stat" data-status="on" aria-pressed="false" type="button">
+        <span class="stat-symbol on-symbol" aria-hidden="true">✓</span><span class="stat-label">فعال<strong id="count-on">—</strong></span>
+      </button>
+      <button class="stat" data-status="off" aria-pressed="false" type="button">
+        <span class="stat-symbol off-symbol" aria-hidden="true">−</span><span class="stat-label">غیرفعال<strong id="count-off">—</strong></span>
+      </button>
+    </section>
+
+    <section class="sources surface" aria-labelledby="sources-title">
+      <div class="section-heading">
+        <div class="title-group"><span class="mini-icon" aria-hidden="true">⑂</span><h2 id="sources-title">مخزن‌های اسکیل</h2></div>
+        <button id="sync-all" class="button primary" type="button" disabled><span aria-hidden="true">↻</span> همگام‌سازی مخزن‌ها</button>
+      </div>
+      <div id="repos" class="repo-grid"><p class="quiet">در حال خواندن مخزن‌ها…</p></div>
+      <div id="sync-results" class="sync-results" hidden role="status" aria-live="polite"></div>
+    </section>
+
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <div class="library">
+      <section class="library-list surface" aria-labelledby="list-title">
+        <div class="section-heading list-heading">
+          <div class="title-group"><h2 id="list-title">فهرست اسکیل‌ها</h2><span id="visible-count" class="count" hidden></span></div>
+          <button id="add-skill" class="button primary" type="button">افزودن اسکیل</button>
+        </div>
+        <div class="filters">
+          <div class="search-field"><label for="search" class="sr-only">جست‌وجوی اسکیل</label><input id="search" type="search" placeholder="جست‌وجوی نام یا توضیحات اسکیل…"></div>
+          <label for="source" class="sr-only">فیلتر منبع</label>
+          <select id="source" aria-label="فیلتر منبع"><option value="all">همه منابع</option></select>
+        </div>
+        <div id="skills" class="skill-list" aria-busy="true"><p class="empty">در حال خواندن اسکیل‌ها از Codex…</p></div>
+      </section>
+
+      <section id="details" class="details surface" aria-label="جزئیات اسکیل">
+        <div id="detail-empty" class="detail-empty"><span class="empty-icon" aria-hidden="true">▤</span><h2>جزئیات اسکیل</h2><p>یک اسکیل را برای دیدن اطلاعات و فایل‌هایش انتخاب کنید.</p></div>
+        <div id="detail-content" hidden>
+          <div class="detail-heading"><div class="detail-kicker">جزئیات اسکیل</div><h2 id="detail-title" dir="auto"></h2><p id="detail-description" dir="auto"></p></div>
+          <div id="detail-meta" class="detail-meta"></div>
+          <div class="files-heading"><h3>فایل‌های اسکیل</h3><span id="file-count" class="quiet"></span></div>
+          <div class="file-controls">
+            <label for="files" class="sr-only">فایل اسکیل</label><select id="files" dir="ltr"></select>
+            <button id="raw" class="button" type="button" aria-pressed="false">متن خام</button>
+            <button id="edit-skill" class="button" type="button" hidden>ویرایش فایل</button>
+          </div>
+          <div id="preview" class="preview" aria-live="polite"></div>
+          <div id="skill-actions" class="skill-actions" hidden>
+            <button id="push-skill" class="button" type="button" hidden>پوش اسکیل</button>
+            <button id="copy-skill" class="button" type="button" hidden>کپی اسکیل به مخزن</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="skill-editor" class="settings surface editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="section-heading"><h2 id="editor-title"></h2><button id="close-editor" class="button" type="button">بستن</button></div>
+      <div id="new-skill-fields" class="editor-fields">
+        <label for="skill-name">نام اسکیل</label><input id="skill-name" dir="ltr" placeholder="my-skill" maxlength="64">
+        <label for="skill-description">توضیح اسکیل</label><input id="skill-description" dir="auto" maxlength="1024">
+        <label for="skill-destination">محل ذخیره</label><select id="skill-destination"></select>
+        <div id="repo-folder-field" hidden>
+          <label for="new-skill-folder">پوشهٔ سورس در مخزن</label><input id="new-skill-folder" dir="ltr">
+        </div>
+      </div>
+      <div class="editor-fields"><label for="skill-text">متن فایل</label><textarea id="skill-text" dir="auto" spellcheck="false" rows="12"></textarea></div>
+      <p id="editor-error" class="settings-error" role="alert" hidden></p>
+      <div class="settings-actions"><button id="save-skill" class="button primary" type="submit">ذخیره اسکیل</button></div>
+    </form>
+  </dialog>
+  <dialog id="copy-dialog" class="settings surface" aria-labelledby="copy-title">
+    <form id="copy-form">
+      <div class="section-heading"><h2 id="copy-title">کپی اسکیل به مخزن</h2><button id="close-copy" class="button" type="button">بستن</button></div>
+      <p class="quiet">اسکیل در مخزن انتخابی کپی می‌شود و نسخه محلی باقی می‌ماند. Push در مرحله بعد تأیید می‌شود.</p>
+      <div class="editor-fields">
+        <label for="copy-destination">محل ذخیره</label><select id="copy-destination"></select>
+        <label for="copy-folder">پوشهٔ سورس در مخزن</label><input id="copy-folder" dir="ltr">
+      </div>
+      <p id="copy-error" class="settings-error" role="alert" hidden></p>
+      <div class="settings-actions"><button id="confirm-copy" class="button primary" type="submit">کپی و مرور Push</button></div>
+    </form>
+  </dialog>
+  <dialog id="push-dialog" class="settings surface" aria-labelledby="push-title">
+    <form id="push-form">
+      <div class="section-heading"><h2 id="push-title">پیش‌نمایش Push</h2><button id="close-push" class="button" type="button">بستن</button></div>
+      <p id="push-destination" dir="auto"></p>
+      <p id="push-summary" class="quiet"></p>
+      <ul id="push-files" class="push-list" dir="ltr" hidden></ul>
+      <ul id="push-commits" class="push-list" dir="ltr" hidden></ul>
+      <div id="push-message-field" class="editor-fields" hidden><label for="push-message">پیام کامیت</label><input id="push-message" dir="auto" maxlength="150"></div>
+      <p id="push-error" class="settings-error" role="alert" hidden></p>
+      <div class="settings-actions"><button id="confirm-push" class="button primary" type="submit" disabled>پوش</button></div>
+    </form>
+  </dialog>
+  <dialog id="settings" class="settings surface" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <div class="section-heading"><h2 id="settings-title">تنظیمات مسیرها</h2><button id="cancel-settings" class="button" type="button">بستن</button></div>
+      <p class="quiet">مسیر اسکیل‌ها و مخزن‌های محلی را تنظیم کنید.</p>
+      <div id="settings-paths"></div>
+      <div>
+        <div class="section-heading repo-edit-heading">
+          <label><input id="auto-repos" type="checkbox"> تشخیص مخزن از لینک‌های اسکیل</label>
+          <button id="add-repo" class="button" type="button">افزودن مخزن</button>
+        </div>
+        <div id="edit-repos" class="repo-editor"></div>
+      </div>
+      <p id="settings-error" class="settings-error" role="alert" hidden></p>
+      <div class="settings-actions"><button id="save-settings" class="button primary" type="submit">ذخیره تنظیمات</button></div>
+    </form>
+  </dialog>
+  <dialog id="updates" class="settings surface update-dialog" aria-labelledby="update-title">
+    <div class="section-heading"><h2 id="update-title">آپدیت برنامه</h2><button id="close-update" class="button" type="button">بستن</button></div>
+    <p id="update-description" aria-live="polite"></p>
+    <div class="settings-actions"><button id="update-action" class="button primary" type="button"></button></div>
+  </dialog>
+</body>
+</html>

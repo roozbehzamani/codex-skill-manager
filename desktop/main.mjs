@@ -1,0 +1,87 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startPanel } from '../http-panel.mjs';
+import { ManagerError } from '../manager.mjs';
+import { createUpdates } from './updates.mjs';
+
+let window;
+let panel;
+
+async function openWindow() {
+  const profile = app.getPath('userData');
+  await mkdir(profile, { recursive: true });
+  const languageFile = join(profile, 'language.txt');
+  const preference = await readFile(languageFile, 'utf8').catch(() => null);
+  const language = ['fa', 'en'].includes(preference) ? preference : app.getLocale().startsWith('fa') ? 'fa' : 'en';
+  const key = randomBytes(32).toString('hex');
+  panel = await startPanel({ desktopKey: key, settingsPath: join(profile, 'settings.local.json') });
+  window = new BrowserWindow({
+    width: 1320, height: 920, minWidth: 420, minHeight: 600,
+    backgroundColor: '#f5f7f2', show: false,
+    icon: fileURLToPath(new URL('./icon.ico', import.meta.url)),
+    webPreferences: {
+      preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
+      partition: 'skill-manager-desktop', sandbox: true, contextIsolation: true,
+      nodeIntegration: false, devTools: !app.isPackaged,
+    },
+  });
+
+  const content = window.webContents;
+  content.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
+  content.session.setPermissionCheckHandler(() => false);
+  content.session.webRequest.onBeforeSendHeaders({ urls: [`${panel.origin}/*`] }, (details, respond) => {
+    const requestHeaders = { ...details.requestHeaders };
+    if (details.webContentsId === content.id && new URL(details.url).origin === panel.origin) {
+      requestHeaders['X-Desktop-Session'] = key;
+    }
+    respond({ requestHeaders });
+  });
+  content.on('will-navigate', (event, url) => { if (new URL(url).origin !== panel.origin) event.preventDefault(); });
+  content.on('will-redirect', (event) => event.preventDefault());
+  content.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    return { action: 'deny' };
+  });
+  const localSender = (event) => event.sender === content && event.senderFrame && event.senderFrame === content.mainFrame && new URL(event.senderFrame.url).origin === panel.origin;
+  ipcMain.handle('skills:choose-directory', async (event, path, lang) => {
+    if (!localSender(event)) return null;
+    const result = await dialog.showOpenDialog(window, {
+      title: lang === 'fa' ? 'انتخاب پوشه' : 'Choose folder', properties: ['openDirectory'],
+      defaultPath: typeof path === 'string' && isAbsolute(path) ? path : undefined,
+    });
+    return result.canceled ? null : result.filePaths[0];
+  });
+  ipcMain.handle('skills:language', async (event, value) => {
+    if (localSender(event) && ['fa', 'en'].includes(value)) await writeFile(languageFile, value, 'utf8');
+  });
+  const updates = createUpdates(app, (state) => {
+    if (!content.isDestroyed()) content.send('skills:update-state', state);
+  });
+  ipcMain.handle('skills:update', (event, action) => localSender(event) ? updates(action) : null);
+
+  window.once('ready-to-show', () => window.show());
+  window.on('closed', () => { window = null; });
+  await window.loadURL(`${panel.origin}/?lang=${language}`);
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => {
+    if (!window) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', () => panel?.close());
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    return openWindow();
+  }).catch((error) => {
+    const fa = app.getLocale().startsWith('fa');
+    dialog.showErrorBox('Codex Skill Manager', fa && error instanceof ManagerError ? error.message : fa ? 'باز کردن پنل محلی ممکن نشد.' : 'The app could not start. Check the local settings and try again.');
+    app.quit();
+  });
+}

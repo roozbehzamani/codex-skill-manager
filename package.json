@@ -1,0 +1,47 @@
+{
+  "name": "codex-skill-manager",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Local desktop dashboard for Codex skills and Git repositories",
+  "main": "desktop/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "dist:release": "node scripts/build-release.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.codexskillmanager.desktop",
+    "productName": "Codex Skill Manager",
+    "artifactName": "Codex-Skill-Manager-Setup-${version}-${arch}.${ext}",
+    "files": [
+      "desktop/**",
+      "public/**",
+      "codex.mjs",
+      "manager.mjs",
+      "http-panel.mjs"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "desktop/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "guid": "d38a3b49-ba9c-5c3b-9be5-81a1abbb692e",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "installerIcon": "desktop/icon.ico",
+      "uninstallerIcon": "desktop/icon.ico"
+    }
+  },
+  "dependencies": {
+    "@fontsource-variable/vazirmatn": "5.3.1",
+    "electron-updater": "6.8.11",
+    "js-yaml": "4.3.3"
+  }
+}
