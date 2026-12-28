@@ -32,6 +32,16 @@ The app fetches upstream status on startup and refresh. **Pull** uses fast-forwa
 
 To send changes, use **Push** on the repository card for existing commits, or **Push skill** to review and commit changed files from one skill. The preview shows the target branch, the files to commit, and outgoing commits. Unrelated staged changes stay staged. For a local skill, use **Copy skill to repository** to keep the local copy and review the repository copy before pushing.
 
+## Git Manager
+
+Open the **Git Manager** tab and add existing local Git checkouts using their folder paths. The tab remembers your projects in your local profile. Each project shows its current branch, uncommitted files, incoming and outgoing commits, and saved stashes. Remote status reflects the last fetch. Use **Fetch** to retrieve remote branch information explicitly, or **Refresh status** to inspect local state.
+
+- Search and select a local or remote branch in the branch picker, then confirm the switch.
+- **Pull** is available for a clean branch with no outgoing commits and a valid upstream. Select multiple projects to pull them in one operation.
+- **Push** shows the destination and pending files. Enter a commit message to commit all current changes and push them, or send existing local commits.
+- **Stash** saves pending changes with an optional name, including untracked files. **Restore** reapplies a chosen stash.
+- Remove individual or selected projects from the dashboard without deleting their local repositories.
+
 ## Builds and app updates
 
 Every push to `main` runs the [Windows installer workflow](.github/workflows/release.yml). The resulting `windows-installer` artifact contains the setup `.exe` and update metadata. If the repository is private, people with repository access can download the artifact and run the installer to upgrade.

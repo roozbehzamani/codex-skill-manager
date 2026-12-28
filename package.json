@@ -23,6 +23,7 @@
       "public/**",
       "codex.mjs",
       "manager.mjs",
+      "git-manager.mjs",
       "http-panel.mjs"
     ],
     "win": {

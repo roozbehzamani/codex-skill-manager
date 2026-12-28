@@ -1,14 +1,17 @@
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
+import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { createManager, ManagerError } from './manager.mjs';
+import { createGitManager } from './git-manager.mjs';
 
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/locale.js', ['locale.js', 'text/javascript; charset=utf-8']],
+  ['/git-manager.js', ['git-manager.js', 'text/javascript; charset=utf-8']],
 ]);
 for (const subset of ['arabic', 'latin', 'latin-ext']) {
   staticFiles.set(`/font/${subset}.woff2`, [`../node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-${subset}-wght-normal.woff2`, 'font/woff2']);
@@ -72,6 +75,7 @@ async function handleRequest(state, request, response) {
         return;
       }
       if (route === '/api/bootstrap') return json(response, 200, { projects: manager.projects, repositories: await manager.repositories(), desktop: Boolean(settingsPath) });
+      if (route === '/api/git/projects') return json(response, 200, await state.gitManager.list());
       if (settingsPath && route === '/api/settings') return json(response, 200, manager.locations);
       if (route === '/api/skills') return json(response, 200, await manager.list(project));
       const match = route.match(/^\/api\/skills\/([a-f0-9]{24})(\/file)?$/);
@@ -83,7 +87,11 @@ async function handleRequest(state, request, response) {
       if (request.headers.origin !== origin || request.headers['x-skill-manager'] !== 'local' || request.headers['content-type'] !== 'application/json') {
         throw new ManagerError('مبدأ یا نوع درخواست معتبر نیست.', 403);
       }
-      const body = await payload(request, ['/api/skills/add', '/api/skills/edit'].includes(route) ? 1_600_000 : undefined);
+      const body = await payload(request, ['/api/skills/add', '/api/skills/edit', '/api/git/pull', '/api/git/remove'].includes(route) ? 1_600_000 : undefined);
+      if (route === '/api/git/add') return json(response, 201, await state.write(() => state.gitManager.add(body)));
+      if (route === '/api/git/remove') return json(response, 200, await state.write(() => state.gitManager.remove(body)));
+      if (route === '/api/git/action') return json(response, 200, await state.write(() => state.gitManager.action(body)));
+      if (route === '/api/git/pull') return json(response, 200, await state.write(() => state.gitManager.pullMany(body)));
       if (route === '/api/toggle') return json(response, 200, await state.write(() => manager.toggle(body.project, body.id, body.enabled)));
       if (route === '/api/sync') return json(response, 200, await state.write(() => manager.sync(body.repositories)));
       if (route === '/api/repo-status') return json(response, 200, { repositories: await manager.repositories(true) });
@@ -135,6 +143,8 @@ async function handleRequest(state, request, response) {
 export async function startPanel({ cwd, port = 0, desktopKey, settingsPath } = {}) {
   if (Boolean(settingsPath) !== Boolean(desktopKey)) throw new Error('Desktop settings require a desktop session.');
   const state = { cwd, desktopKey, settingsPath, manager: await createManager(cwd, { settingsPath }) };
+  const gitProjectsPath = settingsPath ? join(dirname(settingsPath), 'git-projects.json') : join(homedir(), '.codex-skill-manager', 'git-projects.json');
+  state.gitManager = createGitManager(gitProjectsPath, storeSettings);
   let writing = false;
   state.write = async (action) => {
     if (writing) throw new ManagerError('عملیات دیگری در حال انجام است.', 409);

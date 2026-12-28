@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/locale.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/git-manager.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -25,6 +26,11 @@
     </div>
   </header>
   <main class="shell">
+    <nav class="app-tabs" role="tablist" aria-label="بخش‌های برنامه">
+      <button id="skills-tab" class="app-tab" role="tab" aria-selected="true" aria-controls="skills-panel" type="button">مدیریت اسکیل‌ها</button>
+      <button id="git-tab" class="app-tab" role="tab" aria-selected="false" aria-controls="git-panel" type="button" tabindex="-1">Git Manager</button>
+    </nav>
+    <div id="skills-panel" role="tabpanel" aria-labelledby="skills-tab">
     <section class="hero" aria-labelledby="title">
       <div>
         <h1 id="title">مدیریت اسکیل‌های <bdi>Codex</bdi></h1>
@@ -95,7 +101,41 @@
         </div>
       </section>
     </div>
+    </div>
+    <section id="git-panel" role="tabpanel" aria-labelledby="git-tab" hidden>
+      <div class="hero git-hero">
+        <div><h1>Git Manager</h1><p>وضعیت شاخه‌های راه دور بر اساس آخرین Fetch است.</p></div>
+        <div class="git-toolbar">
+          <button id="git-refresh" class="button" type="button">↻ <span>بازخوانی وضعیت</span></button>
+          <button id="git-add" class="button primary" type="button">＋ <span>افزودن پروژه</span></button>
+        </div>
+      </div>
+      <div id="git-notice" class="notice" role="status" aria-live="polite" hidden></div>
+      <section class="surface git-table" aria-labelledby="git-list-title">
+        <div class="git-table-toolbar">
+          <div class="title-group"><h2 id="git-list-title">پروژه‌ها</h2><span id="git-project-count" class="count"></span></div>
+          <div id="git-bulk" class="git-toolbar" hidden>
+            <span id="git-selection-count" class="quiet"></span>
+            <button id="git-bulk-pull" class="button primary" type="button">Pull</button>
+            <button id="git-bulk-remove" class="button danger-button" type="button">حذف انتخاب‌شده‌ها</button>
+          </div>
+        </div>
+        <div class="git-grid git-grid-header" id="git-table-header" hidden>
+          <label class="git-check"><input id="git-select-all" type="checkbox" aria-label="انتخاب همه پروژه‌ها"></label>
+          <span>پروژه</span><span>شاخه فعال</span><span>وضعیت Git</span><span>عملیات</span>
+        </div>
+        <div id="git-projects" aria-live="polite"><p class="empty">در حال خواندن پروژه‌ها…</p></div>
+      </section>
+    </section>
   </main>
+  <dialog id="git-dialog" class="settings surface git-dialog" aria-labelledby="git-dialog-title">
+    <form id="git-form">
+      <div class="section-heading"><h2 id="git-dialog-title"></h2><button id="git-dialog-close" class="button" type="button">بستن</button></div>
+      <div id="git-dialog-content" class="git-dialog-content"></div>
+      <p id="git-dialog-error" class="settings-error" role="alert" hidden></p>
+      <div class="settings-actions"><button id="git-dialog-submit" class="button primary" type="submit"></button></div>
+    </form>
+  </dialog>
   <dialog id="skill-editor" class="settings surface editor" aria-labelledby="editor-title">
     <form id="editor-form">
       <div class="section-heading"><h2 id="editor-title"></h2><button id="close-editor" class="button" type="button">بستن</button></div>

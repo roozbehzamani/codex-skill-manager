@@ -59,10 +59,10 @@ async function localSettings(path = fileURLToPath(new URL('./settings.local.json
   return settings;
 }
 
-async function git(folder, args, timeout = 10_000) {
+export async function git(folder, args, timeout = 10_000, { literalPaths = true } = {}) {
   const { stdout } = await run('git', ['-C', folder, ...args], {
-    timeout, windowsHide: true, maxBuffer: 1024 * 1024,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_OPTIONAL_LOCKS: '0', GIT_LITERAL_PATHSPECS: '1' },
+    timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_OPTIONAL_LOCKS: '0', GIT_LITERAL_PATHSPECS: literalPaths ? '1' : '0' },
   });
   return stdout.endsWith('\0') ? stdout : stdout.trim();
 }
