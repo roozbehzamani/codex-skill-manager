@@ -377,7 +377,7 @@ async function selectFile() {
 
 function setBusy(busy) {
   state.busy = busy;
-  $('skills-tab').disabled = $('git-tab').disabled = busy;
+  $('skills-tab').disabled = $('git-tab').disabled = $('understanding-tab').disabled = busy;
   $('project').disabled = busy;
   $('refresh').disabled = busy;
   $('open-settings').disabled = busy;
@@ -750,7 +750,7 @@ if (window.skillDesktop) {
   $('close-update').onclick = () => $('updates').close();
   $('update-action').onclick = () => {
     const action = updateState.status === 'ready' ? 'install' : updateState.status === 'available' ? 'download' : 'check';
-    if ((state.busy || state.gitBusy) && action === 'install') return;
+    if ((state.busy || state.gitBusy || state.uaBusy) && action === 'install') return;
     window.skillDesktop.update(action).then(showUpdate).catch(() => showUpdate({ status: 'error' }));
   };
 }

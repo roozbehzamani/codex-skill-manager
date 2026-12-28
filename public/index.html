@@ -9,6 +9,7 @@
   <script src="/locale.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/git-manager.js" defer></script>
+  <script src="/understanding.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -29,6 +30,7 @@
     <nav class="app-tabs" role="tablist" aria-label="بخش‌های برنامه">
       <button id="skills-tab" class="app-tab" role="tab" aria-selected="true" aria-controls="skills-panel" type="button">مدیریت اسکیل‌ها</button>
       <button id="git-tab" class="app-tab" role="tab" aria-selected="false" aria-controls="git-panel" type="button" tabindex="-1">Git Manager</button>
+      <button id="understanding-tab" class="app-tab" role="tab" aria-selected="false" aria-controls="understanding-panel" type="button" tabindex="-1">Understanding Anything</button>
     </nav>
     <div id="skills-panel" role="tabpanel" aria-labelledby="skills-tab">
     <section class="hero" aria-labelledby="title">
@@ -127,7 +129,50 @@
         <div id="git-projects" aria-live="polite"><p class="empty">در حال خواندن پروژه‌ها…</p></div>
       </section>
     </section>
+    <section id="understanding-panel" role="tabpanel" aria-labelledby="understanding-tab" hidden>
+      <div class="hero git-hero">
+        <div><h1>Understanding Anything</h1><p id="ua-runtime"></p></div>
+        <div class="git-toolbar">
+          <button id="ua-refresh" class="button" type="button">↻ <span>بازخوانی وضعیت</span></button>
+          <button id="ua-install" class="button primary" type="button" hidden>نصب Understanding Anything</button>
+        </div>
+      </div>
+      <div class="notice ua-progress" id="ua-progress" hidden>
+        <div class="ua-progress-main">
+          <div class="ua-progress-heading">
+            <span role="status" id="ua-progress-text"></span>
+            <strong id="ua-progress-percent" hidden></strong>
+          </div>
+          <progress id="ua-progress-bar" max="100" value="0" aria-label="پیشرفت تقریبی تحلیل" hidden></progress>
+          <div id="ua-progress-metrics" class="ua-progress-metrics" hidden></div>
+        </div>
+        <button class="button" id="ua-cancel" type="button">لغو تحلیل</button>
+      </div>
+      <div id="ua-notice" class="notice" role="status" hidden></div>
+      <section id="ua-groups" class="surface git-table" hidden>
+        <div class="git-table-toolbar"><h2>گروه‌های پروژه</h2></div>
+        <div id="ua-group-list"></div>
+      </section>
+      <section class="surface git-table">
+        <div class="git-table-toolbar">
+          <div class="title-group"><h2>پروژه‌ها</h2><span id="ua-count" class="count"></span></div>
+          <div class="git-toolbar">
+            <span id="ua-selection" class="quiet"></span>
+            <button id="ua-group" class="button primary" type="button" disabled>ساخت گروه</button>
+          </div>
+        </div>
+        <div id="ua-projects"></div>
+      </section>
+    </section>
   </main>
+  <dialog id="ua-dialog" class="settings surface git-dialog" aria-labelledby="ua-title">
+    <form id="ua-form">
+      <div class="section-heading"><h2 id="ua-title"></h2><button id="ua-close" class="button" type="button">بستن</button></div>
+      <div id="ua-content" class="git-dialog-content"></div>
+      <p id="ua-error" class="settings-error" role="alert" hidden></p>
+      <div class="settings-actions"><button id="ua-submit" class="button primary" type="submit"></button></div>
+    </form>
+  </dialog>
   <dialog id="git-dialog" class="settings surface git-dialog" aria-labelledby="git-dialog-title">
     <form id="git-form">
       <div class="section-heading"><h2 id="git-dialog-title"></h2><button id="git-dialog-close" class="button" type="button">بستن</button></div>

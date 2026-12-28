@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-function executable() {
+export function executable() {
   if (process.env.CODEX_SKILL_MANAGER_CODEX) return [process.env.CODEX_SKILL_MANAGER_CODEX];
   if (process.platform !== 'win32') return ['codex'];
 

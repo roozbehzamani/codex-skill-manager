@@ -24,6 +24,7 @@
       "codex.mjs",
       "manager.mjs",
       "git-manager.mjs",
+      "understanding/**",
       "http-panel.mjs"
     ],
     "win": {

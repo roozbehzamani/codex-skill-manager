@@ -245,7 +245,7 @@ async function gitRun(action, success, { dialogError = false } = {}) {
   if (gitState.busy || state.busy) return;
   gitState.busy = true;
   state.gitBusy = true;
-  $('skills-tab').disabled = $('git-tab').disabled = $('language').disabled = $('open-settings').disabled = true;
+  $('skills-tab').disabled = $('git-tab').disabled = $('understanding-tab').disabled = $('language').disabled = $('open-settings').disabled = true;
   $('git-dialog-submit').disabled = $('git-dialog-close').disabled = true;
   renderGit();
   gitNotice(tr('در حال انجام عملیات…'));
@@ -261,7 +261,7 @@ async function gitRun(action, success, { dialogError = false } = {}) {
     try { await loadGitProjects(); } catch (error) { gitState.loadError = true; gitNotice(error.message, true); }
     gitState.busy = false;
     state.gitBusy = false;
-    $('skills-tab').disabled = $('git-tab').disabled = $('language').disabled = $('open-settings').disabled = false;
+    $('skills-tab').disabled = $('git-tab').disabled = $('understanding-tab').disabled = $('language').disabled = $('open-settings').disabled = false;
     $('git-dialog-submit').disabled = $('git-dialog-close').disabled = false;
     renderGit();
   }
@@ -382,25 +382,27 @@ function confirmRemove(projects) {
   });
 }
 
-function selectTab(gitTab) {
-  $('skills-tab').setAttribute('aria-selected', String(!gitTab));
-  $('git-tab').setAttribute('aria-selected', String(gitTab));
-  $('skills-tab').tabIndex = gitTab ? -1 : 0;
-  $('git-tab').tabIndex = gitTab ? 0 : -1;
-  $('skills-panel').hidden = gitTab;
-  $('git-panel').hidden = !gitTab;
-  if (gitTab) gitRun(async () => {}, '');
-}
-
-$('skills-tab').onclick = () => selectTab(false);
-$('git-tab').onclick = () => selectTab(true);
-for (const tab of [$('skills-tab'), $('git-tab')]) tab.onkeydown = (event) => {
-  if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+const tabs = [...document.querySelectorAll('.app-tab')];
+for (const [index, tab] of tabs.entries()) {
+  tab.onclick = () => {
+    for (const item of tabs) {
+      item.setAttribute('aria-selected', String(item === tab));
+      item.tabIndex = item === tab ? 0 : -1;
+      $(item.getAttribute('aria-controls')).hidden = item !== tab;
+    }
+    if (tab.id === 'git-tab') gitRun(async () => {}, '');
+    if (tab.id === 'understanding-tab') loadUnderstanding();
+  };
+  tab.onkeydown = (event) => {
+    const step = english ? 1 : -1;
+    const keys = { Home: 0, End: tabs.length - 1, ArrowRight: index + step, ArrowLeft: index - step };
+    if (!Object.hasOwn(keys, event.key)) return;
     event.preventDefault();
-    const target = event.key === 'Home' ? $('skills-tab') : event.key === 'End' ? $('git-tab') : tab === $('skills-tab') ? $('git-tab') : $('skills-tab');
-    target.focus(); target.click();
-  }
-};
+    const target = tabs[(keys[event.key] + tabs.length) % tabs.length];
+    target.focus();
+    target.click();
+  };
+}
 $('git-add').onclick = openAddProject;
 $('git-refresh').onclick = () => gitRun(async () => {}, '');
 $('git-select-all').onchange = () => {

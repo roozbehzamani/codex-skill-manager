@@ -42,6 +42,16 @@ Open the **Git Manager** tab and add existing local Git checkouts using their fo
 - **Stash** saves pending changes with an optional name, including untracked files. **Restore** reapplies a chosen stash.
 - Remove individual or selected projects from the dashboard without deleting their local repositories.
 
+## Understanding Anything
+
+Add repositories in **Git Manager**, then open **Understanding Anything**. The tab detects an existing installation. To install the tools from [Understand Anything](https://github.com/Egonex-AI/Understand-Anything), use **Install Understanding Anything** with Git, Node.js 22 or later, and npm on PATH. Sign in to Codex CLI before running an analysis.
+
+- Select **Code**, **Domain**, **Knowledge**, **Diff**, or **Figma** to create or refresh a graph. Diff uses the code graph (building it if necessary) and the current branch's changes. Figma requires a file link or key and the environment variable `FIGMA_TOKEN`.
+- Follow estimated progress, elapsed time, and completed file batches while an analysis runs. Time remaining is estimated from completed Codex batches when enough timing data is available.
+- Use **Onboard** for a guide, **Explain** for a file or symbol, or **Chat** for a question. Codex reads the selected project when you request an analysis. The app reuses matching results for unchanged sources.
+- Select two or more projects and choose **Create group** to map service dependencies across repositories. Open **Dashboard** to explore a project graph or the group map in the installed Understanding Anything viewer.
+- **Local only** stores the result in the app profile outside the checkout. Closing the publication dialog has the same effect. Group maps and answers stay local. **Commit and push** publishes the listed files to the current branch's upstream after confirmation. The branch must be synchronized with the remote.
+
 ## Builds and app updates
 
 Every push to `main` runs the [Windows installer workflow](.github/workflows/release.yml). The resulting `windows-installer` artifact contains the setup `.exe` and update metadata. If the repository is private, people with repository access can download the artifact and run the installer to upgrade.

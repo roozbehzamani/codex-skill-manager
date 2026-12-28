@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { createManager, ManagerError } from './manager.mjs';
 import { createGitManager } from './git-manager.mjs';
+import { createUnderstandingManager } from './understanding/manager.mjs';
 
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -12,6 +13,7 @@ const staticFiles = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/locale.js', ['locale.js', 'text/javascript; charset=utf-8']],
   ['/git-manager.js', ['git-manager.js', 'text/javascript; charset=utf-8']],
+  ['/understanding.js', ['understanding.js', 'text/javascript; charset=utf-8']],
 ]);
 for (const subset of ['arabic', 'latin', 'latin-ext']) {
   staticFiles.set(`/font/${subset}.woff2`, [`../node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-${subset}-wght-normal.woff2`, 'font/woff2']);
@@ -76,6 +78,8 @@ async function handleRequest(state, request, response) {
       }
       if (route === '/api/bootstrap') return json(response, 200, { projects: manager.projects, repositories: await manager.repositories(), desktop: Boolean(settingsPath) });
       if (route === '/api/git/projects') return json(response, 200, await state.gitManager.list());
+      if (route === '/api/understanding/projects') return json(response, 200, await state.understanding.list());
+      if (route === '/api/understanding/progress') return json(response, 200, state.understanding.progress());
       if (settingsPath && route === '/api/settings') return json(response, 200, manager.locations);
       if (route === '/api/skills') return json(response, 200, await manager.list(project));
       const match = route.match(/^\/api\/skills\/([a-f0-9]{24})(\/file)?$/);
@@ -92,6 +96,11 @@ async function handleRequest(state, request, response) {
       if (route === '/api/git/remove') return json(response, 200, await state.write(() => state.gitManager.remove(body)));
       if (route === '/api/git/action') return json(response, 200, await state.write(() => state.gitManager.action(body)));
       if (route === '/api/git/pull') return json(response, 200, await state.write(() => state.gitManager.pullMany(body)));
+      if (route === '/api/understanding/cancel') return json(response, 200, state.understanding.cancel());
+      if (route.startsWith('/api/understanding/')) {
+        const action = route.slice('/api/understanding/'.length);
+        return json(response, 200, await state.write(() => state.understanding.action(action, body)));
+      }
       if (route === '/api/toggle') return json(response, 200, await state.write(() => manager.toggle(body.project, body.id, body.enabled)));
       if (route === '/api/sync') return json(response, 200, await state.write(() => manager.sync(body.repositories)));
       if (route === '/api/repo-status') return json(response, 200, { repositories: await manager.repositories(true) });
@@ -145,6 +154,10 @@ export async function startPanel({ cwd, port = 0, desktopKey, settingsPath } = {
   const state = { cwd, desktopKey, settingsPath, manager: await createManager(cwd, { settingsPath }) };
   const gitProjectsPath = settingsPath ? join(dirname(settingsPath), 'git-projects.json') : join(homedir(), '.codex-skill-manager', 'git-projects.json');
   state.gitManager = createGitManager(gitProjectsPath, storeSettings);
+  state.understanding = createUnderstandingManager({
+    gitManager: state.gitManager, profile: dirname(gitProjectsPath), store: storeSettings,
+    skillDirectory: () => state.manager.locations.skillDirectory,
+  });
   let writing = false;
   state.write = async (action) => {
     if (writing) throw new ManagerError('عملیات دیگری در حال انجام است.', 409);
@@ -157,5 +170,11 @@ export async function startPanel({ cwd, port = 0, desktopKey, settingsPath } = {
     server.listen(port, '127.0.0.1', resolve);
   });
   state.origin = `http://127.0.0.1:${server.address().port}`;
-  return { origin: state.origin, close: () => server.close() };
+  return {
+    origin: state.origin, isDashboard: state.understanding.isDashboard, closeDashboard: state.understanding.closeDashboard,
+    close() {
+      state.understanding.close();
+      server.close();
+    },
+  };
 }

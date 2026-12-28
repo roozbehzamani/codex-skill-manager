@@ -187,6 +187,7 @@ export function createGitManager(path, save) {
   }
 
   return {
+    inspect: async (id) => inspect(await get(id)),
     async list() {
       const projects = await readProjects();
       const results = [];

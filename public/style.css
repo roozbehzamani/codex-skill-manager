@@ -193,7 +193,7 @@ input::placeholder { color: #656e66; }
 .editor-fields textarea { min-height: 130px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; color: var(--ink); background: var(--paper); }
 .editor-fields #repo-folder-field:not([hidden]) { display: grid; gap: 6px; }
 .push-list { margin: 0; max-height: 135px; overflow: auto; background: var(--canvas); padding: 9px 12px 9px 27px; border-radius: 8px; overflow-wrap: anywhere; }
-.app-tabs { display: flex; gap: 24px; border-bottom: 1px solid #dbe2d9; margin-top: 12px; }
+.app-tabs { display: flex; flex-wrap: wrap; gap: 0 24px; border-bottom: 1px solid #dbe2d9; margin-top: 12px; }
 .app-tab { min-height: 43px; padding: 0 3px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font-weight: 650; }
 .app-tab[aria-selected='true'] { border-bottom-color: var(--green); color: var(--green); }
 .app-tab:disabled { opacity: .7; }
@@ -241,6 +241,51 @@ input::placeholder { color: #656e66; }
 .git-dialog-project bdi:first-child { font-weight: 700; }
 .git-dialog-target { color: var(--green); overflow-wrap: anywhere; }
 #git-notice { white-space: pre-line; }
+.ua-progress { position: sticky; top: 12px; z-index: 15; display: flex; align-items: start; gap: 16px; background: #edf5ed; box-shadow: 0 4px 14px #253d2912; }
+.ua-progress-main { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.ua-progress-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+#ua-progress-percent { color: var(--green); font-size: 14px; }
+#ua-progress-bar { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 6px; overflow: hidden; background: #d8e7d8; accent-color: var(--green); }
+#ua-progress-bar::-webkit-progress-bar { border-radius: 6px; background: #d8e7d8; }
+#ua-progress-bar::-webkit-progress-value { border-radius: 6px; background: var(--green); transition: width .3s ease; }
+#ua-progress-bar::-moz-progress-bar { border-radius: 6px; background: var(--green); }
+.ua-progress-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; color: var(--muted); font-size: 12px; }
+.ua-progress-metric { display: inline-flex; align-items: baseline; gap: 5px; }
+.ua-progress-metric bdi { color: var(--ink); font-weight: 650; }
+.ua-row { border-top: 1px solid var(--line); padding: 16px 18px; }
+.ua-row:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.ua-row.selected { background: #f2f7ef; }
+.ua-header, .ua-group-row, .ua-dashboard { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ua-header .git-project-title, .ua-group-row .git-project-title { flex: 1 1 200px; }
+.ua-header input { accent-color: var(--green); width: 17px; height: 17px; min-height: 0; margin: 0; cursor: pointer; }
+.ua-dashboard { gap: 6px; }
+.ua-dashboard select { min-height: 34px; width: auto; font-size: 13px; }
+.ua-actions { display: grid; gap: 8px; margin-top: 14px; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.ua-analysis { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; padding: 6px; font-size: 13px; }
+.ua-state { font-size: 11px; font-weight: 500; color: var(--muted); }
+.ua-analysis.ready .ua-state { color: var(--green); }
+.ua-analysis.stale .ua-state { color: #8a4f0f; }
+.ua-analysis.stale { border-color: #e0c797; background: #fffaf0; }
+.ua-analysis.ready { background: #f3f9f3; }
+.ua-group-row .ua-analysis { min-width: 128px; }
+.ua-output { font: inherit; white-space: pre-wrap; line-height: 1.9; overflow-wrap: anywhere; max-height: 45vh; overflow: auto; padding: 14px; background: var(--canvas); border-radius: 8px; margin: 0; }
+.ua-members { display: grid; gap: 5px; max-height: 35vh; overflow: auto; }
+.ua-member { display: flex; align-items: center; gap: 8px; }
+.ua-member input { width: 16px; height: 16px; min-height: 0; accent-color: var(--green); }
+.ua-member .git-dialog-project { flex: 1; min-width: 0; }
+#ua-dialog .git-dialog-content { margin-block: 14px; }
+#ua-dialog .git-dialog-content p { line-height: 1.8; }
+@media (max-width: 1080px) {
+  .ua-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .ua-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ua-row { padding-inline: 12px; }
+  .ua-header .git-project-title { flex-basis: 65%; }
+  .ua-dashboard { width: 100%; }
+  .ua-dashboard .button { flex: 1; }
+  .app-tabs { gap: 0 12px; font-size: 12px; }
+}
 @media (max-width: 980px) {
   .git-grid { grid-template-columns: 22px minmax(115px, 1fr) minmax(130px, 1fr) minmax(100px, .8fr) minmax(142px, 1fr); gap: 8px; padding-inline: 12px; }
   .git-row-actions .button { padding-inline: 7px; min-height: 30px; }

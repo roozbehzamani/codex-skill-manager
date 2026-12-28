@@ -41,8 +41,20 @@ async function openWindow() {
   });
   content.on('will-navigate', (event, url) => { if (new URL(url).origin !== panel.origin) event.preventDefault(); });
   content.on('will-redirect', (event) => event.preventDefault());
+  let dashboard;
   content.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    if (panel.isDashboard(url)) {
+      dashboard?.destroy();
+      dashboard = new BrowserWindow({
+        parent: window, width: 1320, height: 900, title: 'Understanding Anything',
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: 'skill-manager-desktop' },
+      });
+      dashboard.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      dashboard.webContents.on('will-navigate', (event) => event.preventDefault());
+      dashboard.webContents.on('will-redirect', (event) => event.preventDefault());
+      dashboard.on('closed', () => { dashboard = null; panel.closeDashboard(url); });
+      dashboard.loadURL(url).catch(() => {});
+    } else if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
     return { action: 'deny' };
   });
   const localSender = (event) => event.sender === content && event.senderFrame && event.senderFrame === content.mainFrame && new URL(event.senderFrame.url).origin === panel.origin;
@@ -63,7 +75,7 @@ async function openWindow() {
   ipcMain.handle('skills:update', (event, action) => localSender(event) ? updates(action) : null);
 
   window.once('ready-to-show', () => window.show());
-  window.on('closed', () => { window = null; });
+  window.on('closed', () => { dashboard?.destroy(); window = null; });
   await window.loadURL(`${panel.origin}/?lang=${language}`);
 }
 
