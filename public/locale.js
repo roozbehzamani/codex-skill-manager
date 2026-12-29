@@ -5,6 +5,13 @@ const language = ['fa', 'en'].includes(selectedLanguage) ? selectedLanguage : na
 const english = language === 'en';
 const number = new Intl.NumberFormat(english ? 'en' : 'fa-IR');
 const strings = {
+  'تم برنامه': 'Theme', 'مطابق سیستم': 'System', 'روشن': 'Light', 'تاریک': 'Dark',
+  'اتصال MCP به Codex': 'Connect MCP to Codex', 'اتصال به Codex': 'Connect to Codex',
+  'با MCP می‌توانید اسکیل‌ها، پروژه‌های Git و تحلیل‌ها را مستقیماً از Codex مدیریت کنید. هنگام استفاده، برنامه باید باز باشد.': 'Use MCP to manage skills, Git projects and analyses directly from Codex. Keep the app open while using the tools.',
+  'در حال بررسی اتصال…': 'Checking connection…',
+  'اتصال ثبت شده است. برای استفاده از ابزارها، یک نشست جدید Codex باز کنید.': 'Connection registered. Start a new Codex session to use the tools.',
+  'اتصال هنوز ثبت نشده است.': 'Connection has not been registered.',
+  'ثبت اتصال ممکن نشد. نصب Codex CLI و مسیر آن را بررسی کنید.': 'Could not register. Check the Codex CLI installation and PATH.',
   'کد': 'Code', 'دامنه': 'Domain', 'دانش': 'Knowledge', 'تغییرات': 'Diff', 'فیگما': 'Figma',
   'راهنمای ورود': 'Onboard', 'توضیح کد': 'Explain', 'گفت‌وگو': 'Chat', 'تحلیل گروه': 'Group analysis',
   'ساخت': 'Create', 'نیاز به آپدیت': 'Update needed', 'به‌روز': 'Up to date', 'بررسی نسخه': 'Check version',
@@ -40,6 +47,27 @@ const strings = {
   'در حال بررسی کد با Codex…': 'Reviewing code with Codex…',
   'در حال فهرست کردن فایل‌های پروژه…': 'Listing project files…', 'در حال استخراج ساختار و وابستگی‌ها…': 'Extracting structure and dependencies…',
   'در حال نصب Understanding Anything…': 'Installing Understanding Anything…',
+  'به‌روزرسانی Understanding Anything': 'Update Understanding Anything',
+  'در حال بررسی نسخهٔ جدید Understanding Anything…': 'Checking for an Understanding Anything update…',
+  'در حال به‌روزرسانی Understanding Anything…': 'Updating Understanding Anything…',
+  'در حال ذخیرهٔ تغییرات محلی در Stash…': 'Saving local changes in a stash…',
+  'در حال دریافت تغییرات Understanding Anything…': 'Applying Understanding Anything changes…',
+  'در حال آماده‌سازی وابستگی‌های Understanding Anything…': 'Preparing Understanding Anything dependencies…',
+  'کامیت جدید برای نصب': 'Incoming commits',
+  'نسخهٔ نصب‌شده به‌روز است. می‌توانید وابستگی‌های نصب را دوباره آماده کنید.': 'The installation is up to date. You can rebuild its dependencies.',
+  'تغییرات محلی در یک Stash نام‌دار ذخیره می‌شوند. پس از به‌روزرسانی می‌توانید آن‌ها را بررسی و بازیابی کنید.': 'Local changes will be saved in a named stash. You can review and restore them after the update.',
+  'ذخیره در Stash و به‌روزرسانی': 'Stash and update',
+  'Understanding Anything به‌روز شد.': 'Understanding Anything updated.',
+  'نصب Understanding Anything آماده است.': 'Understanding Anything installation is ready.',
+  'تغییرات محلی در Stash ذخیره شدند.': 'Local changes were saved in a stash.',
+  'این نصب Understanding Anything مخزن Git قابل به‌روزرسانی ندارد.': 'This Understanding Anything installation has no updatable Git checkout.',
+  'شاخهٔ نصب Understanding Anything آمادهٔ به‌روزرسانی نیست.': 'The Understanding Anything branch is not ready to update.',
+  'بررسی نسخهٔ جدید Understanding Anything ممکن نشد.': 'Could not check for an Understanding Anything update.',
+  'وضعیت نصب تغییر کرده است. دوباره به‌روزرسانی را بررسی کنید.': 'The installation changed. Check for updates again.',
+  'تاریخچهٔ نصب با مخزن راه دور متفاوت است. ابتدا شاخه را بررسی کنید.': 'The installation and remote branch have diverged. Review the branch first.',
+  'قبل از به‌روزرسانی، ذخیرهٔ تغییرات محلی در Stash را تأیید کنید.': 'Confirm saving local changes in a stash before updating.',
+  'به‌روزرسانی کامل نشد. تغییرات محلی در Stash ذخیره شده‌اند.': 'The update did not complete. Local changes are saved in a stash.',
+  'به‌روزرسانی Understanding Anything کامل نشد. وضعیت نصب را بررسی کنید.': 'The Understanding Anything update did not complete. Check the installation.',
   'پروژه یا گروه انتخاب‌شده در دسترس نیست.': 'The selected project or group is unavailable.',
   'پوشهٔ داده‌های پنل باید خارج از پروژه باشد.': 'The app data folder must be outside the project.',
   'درخواست تحلیل معتبر نیست.': 'Invalid analysis request.', 'نام گروه و حداقل دو پروژه را انتخاب کنید.': 'Name the group and select at least two projects.',
@@ -208,7 +236,10 @@ function translatePage() {
   document.documentElement.lang = language;
   document.documentElement.dir = english ? 'ltr' : 'rtl';
   document.getElementById('language').value = language;
-  document.querySelector('.brand').href = `/?lang=${language}`;
+  const home = new URL('/', location.origin);
+  home.searchParams.set('lang', language);
+  home.searchParams.set('theme', themePreference);
+  document.querySelector('.brand').href = home;
   if (!english) return;
   document.title = tr(document.title);
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

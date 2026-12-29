@@ -61,7 +61,7 @@ function uaNotice(value, warning = false) {
 
 function uaBusy(busy) {
   state.uaBusy = busy;
-  for (const control of [...tabs, $('language'), $('open-settings'), $('ua-refresh'), $('ua-install')]) {
+  for (const control of [...tabs, $('language'), $('open-settings'), $('ua-refresh'), $('ua-install'), $('ua-update')]) {
     control.disabled = busy;
   }
   $('ua-projects').inert = $('ua-groups').inert = busy;
@@ -92,7 +92,7 @@ async function uaAction(action, body, done, failed) {
   try {
     const result = await uaApi(action, body);
     finished = true;
-    if (action !== 'dashboard') {
+    if (!['dashboard', 'update-preview'].includes(action)) {
       uaRenderProgress({ message: 'در حال بازخوانی وضعیت…', percentage: action === 'run' ? 100 : null, cancellable: false });
       try { await refreshUnderstanding(); }
       catch (error) { uaNotice(error.message, true); }
@@ -180,6 +180,35 @@ function uaGroupForm(group) {
     uaAction('group', { id: group?.id, name: name.value, ids: [...ids] }, () => {
       ua.selected.clear();
       renderUnderstanding();
+    });
+  });
+}
+
+function uaUpdateForm(preview) {
+  const { branch, version, ahead, behind, dirty, changeCount, files, token } = preview;
+  const content = [
+    node('bdi', 'git-dialog-target', version + ' · ' + branch),
+    node('p', '', behind
+      ? tr('کامیت جدید برای نصب') + ' ' + fa.format(behind)
+      : tr('نسخهٔ نصب‌شده به‌روز است. می‌توانید وابستگی‌های نصب را دوباره آماده کنید.')),
+  ];
+  if (ahead && behind) {
+    content.push(node('p', 'settings-error', tr('تاریخچهٔ نصب با مخزن راه دور متفاوت است. ابتدا شاخه را بررسی کنید.')));
+    uaForm('به‌روزرسانی Understanding Anything', content, '');
+    return;
+  }
+  if (dirty && behind) {
+    content.push(node('p', '', tr('تغییرات محلی در یک Stash نام‌دار ذخیره می‌شوند. پس از به‌روزرسانی می‌توانید آن‌ها را بررسی و بازیابی کنید.') + ' ' + fa.format(changeCount)));
+    const list = node('ul', 'push-list');
+    list.dir = 'ltr';
+    list.append(...files.map(({ status, path }) => node('li', '', status + ' ' + path)));
+    content.push(list);
+  }
+  uaForm('به‌روزرسانی Understanding Anything', content, dirty && behind ? 'ذخیره در Stash و به‌روزرسانی' : 'به‌روزرسانی Understanding Anything', () => {
+    uaAction('update', { token, stash: Boolean(dirty && behind) }, (result) => {
+      const message = tr(result.updated ? 'Understanding Anything به‌روز شد.' : 'نصب Understanding Anything آماده است.');
+      const backup = result.stash ? ' ' + tr('تغییرات محلی در Stash ذخیره شدند.') + ' ' + result.stash.hash.slice(0, 12) : '';
+      uaNotice(message + ' ' + result.version + backup);
     });
   });
 }
@@ -308,6 +337,7 @@ function uaGroupRow(group) {
 
 function renderUnderstanding() {
   $('ua-install').hidden = ua.ready;
+  $('ua-update').hidden = !ua.installed;
   $('ua-install').textContent = tr(ua.installed ? 'تکمیل نصب' : 'نصب Understanding Anything');
   const runtimeStatus = ua.ready ? 'نصب شده' : ua.installed ? 'نصب ناقص است.' : 'برای تحلیل پروژه‌ها ابزار را نصب کنید.';
   $('ua-runtime').textContent = tr(runtimeStatus) + (ua.installed ? ' · ' + ua.installed : '');
@@ -322,6 +352,7 @@ function renderUnderstanding() {
 $('ua-group').onclick = () => uaGroupForm();
 $('ua-refresh').onclick = loadUnderstanding;
 $('ua-install').onclick = () => uaAction('install', {});
+$('ua-update').onclick = () => uaAction('update-preview', {}, uaUpdateForm);
 $('ua-close').onclick = () => uaDialog.close();
 $('ua-cancel').onclick = async () => {
   $('ua-cancel').disabled = true;

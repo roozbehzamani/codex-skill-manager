@@ -1,13 +1,14 @@
 import { spawn, execFile } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, realpath, symlink, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, realpath, symlink, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { executable } from '../codex.mjs';
-import { ManagerError } from '../manager.mjs';
+import { git, ManagerError } from '../manager.mjs';
+import { inspectGitProject } from '../git-manager.mjs';
 
 const run = promisify(execFile);
 const source = 'https://github.com/Egonex-AI/Understand-Anything.git';
@@ -42,7 +43,7 @@ export async function findRuntime(skillDirectory, includePending = false) {
       createRequire(join(path, 'package.json')).resolve('@understand-anything/core');
       ready = true;
     } catch { /* Installation source exists but dependencies still need to be prepared. */ }
-    return { root: path, version, ready };
+    return { root: path, version, ready, skillDirectory };
   }
   return null;
 }
@@ -58,10 +59,99 @@ async function pnpm(root, args) {
 
 async function prepare(root) {
   try {
-    await pnpm(root, ['install', '--frozen-lockfile']);
+    await pnpm(root, ['install', '--frozen-lockfile', '--config.confirmModulesPurge=false']);
     await pnpm(root, ['--filter', '@understand-anything/core', 'build']);
   } catch {
     throw failure('آماده‌سازی Understanding Anything ناموفق بود. نسخهٔ Node.js و اتصال اینترنت را بررسی کنید.');
+  }
+}
+
+async function runtimeGitState(runtime) {
+  if (!runtime) throw failure('ابتدا Understanding Anything را نصب کنید.');
+  const path = await git(runtime.root, ['rev-parse', '--show-toplevel'])
+    .then(realpath).catch(() => null);
+  if (!path) throw failure('این نصب Understanding Anything مخزن Git قابل به‌روزرسانی ندارد.');
+  const state = await inspectGitProject({ path });
+  if (!state.available || !state.branch || !state.upstream || state.ahead === null || state.inProgress) {
+    throw failure('شاخهٔ نصب Understanding Anything آمادهٔ به‌روزرسانی نیست.');
+  }
+  const target = await git(path, ['rev-parse', '--verify', state.upstream.ref]);
+  const token = createHash('sha256').update(state.token + target).digest('hex');
+  return { ...state, target, token };
+}
+
+export async function previewRuntimeUpdate(runtime) {
+  const before = await runtimeGitState(runtime);
+  try {
+    await git(before.path, ['fetch', '--no-tags', '--no-recurse-submodules', '--', before.upstream.remote], 120_000);
+  } catch {
+    throw failure('بررسی نسخهٔ جدید Understanding Anything ممکن نشد.');
+  }
+  const { token, branch, ahead, behind, dirty, changeCount, files } = await runtimeGitState(runtime);
+  return { token, branch, ahead, behind, dirty, changeCount, files, version: runtime.version };
+}
+
+async function link(target, location) {
+  const existing = await lstat(location).catch((cause) => {
+    if (cause.code !== 'ENOENT') throw cause;
+    return null;
+  });
+  if (!existing) await symlink(target, location, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+async function linkRuntimeSkills(root, directory) {
+  await mkdir(directory, { recursive: true });
+  for (const name of await readdir(join(root, 'skills'))) {
+    const target = join(root, 'skills', name);
+    if (existsSync(join(target, 'SKILL.md'))) await link(target, join(directory, name));
+  }
+}
+
+async function rebuildRuntime(root, skillDirectory) {
+  await prepare(root);
+  await ensureRuntime({ root });
+  const target = await realpath(join(root, 'skills', 'understand'));
+  for (const directory of new Set([skillDirectory, skills, join(home, '.codex', 'skills')].filter(Boolean))) {
+    const installed = await realpath(join(directory, 'understand')).catch(() => null);
+    if (installed === target) await linkRuntimeSkills(root, directory);
+  }
+}
+
+export async function updateRuntime(runtime, body, report = () => {}, rebuild = rebuildRuntime) {
+  const state = await runtimeGitState(runtime);
+  if (body.token !== state.token) throw failure('وضعیت نصب تغییر کرده است. دوباره به‌روزرسانی را بررسی کنید.');
+  if (state.ahead > 0 && state.behind > 0) throw failure('تاریخچهٔ نصب با مخزن راه دور متفاوت است. ابتدا شاخه را بررسی کنید.');
+  if (state.behind > 0 && state.dirty && body.stash !== true) {
+    throw failure('قبل از به‌روزرسانی، ذخیرهٔ تغییرات محلی در Stash را تأیید کنید.');
+  }
+
+  let stash;
+  try {
+    if (state.behind > 0 && state.dirty) {
+      report('در حال ذخیرهٔ تغییرات محلی در Stash…');
+      const name = 'Codex Skill Manager: Understanding Anything update ' + new Date().toISOString();
+      const previous = await git(state.path, ['rev-parse', '--verify', 'refs/stash']).catch(() => '');
+      await git(state.path, ['stash', 'push', '--include-untracked', '-m', name], 120_000, { literalPaths: false });
+      const hash = await git(state.path, ['rev-parse', '--verify', 'refs/stash']);
+      if (hash === previous) throw failure('وضعیت نصب تغییر کرده است. دوباره به‌روزرسانی را بررسی کنید.');
+      stash = { name, hash };
+      const current = await runtimeGitState(runtime);
+      if (current.dirty || current.head !== state.head || current.branch !== state.branch || current.target !== state.target) {
+        throw failure('وضعیت نصب تغییر کرده است. دوباره به‌روزرسانی را بررسی کنید.');
+      }
+    }
+    if (state.behind > 0) {
+      report('در حال دریافت تغییرات Understanding Anything…');
+      await git(state.path, ['merge', '--ff-only', '--no-autostash', '--no-edit', '--', state.target], 120_000);
+    }
+    report('در حال آماده‌سازی وابستگی‌های Understanding Anything…');
+    await rebuild(runtime.root, runtime.skillDirectory);
+    const { version } = JSON.parse(await readFile(join(runtime.root, 'package.json'), 'utf8'));
+    return { version, updated: state.behind > 0, stash };
+  } catch (cause) {
+    if (stash) throw failure('به‌روزرسانی کامل نشد. تغییرات محلی در Stash ذخیره شده‌اند.');
+    if (cause instanceof ManagerError) throw cause;
+    throw failure('به‌روزرسانی Understanding Anything کامل نشد. وضعیت نصب را بررسی کنید.');
   }
 }
 
@@ -85,15 +175,7 @@ export async function installRuntime(skillDirectory) {
   const origin = await run('git', ['remote', 'get-url', 'origin'], { ...options, cwd: checkout });
   if (origin.stdout.trim() !== source) throw failure('منبع نصب Understanding Anything معتبر نیست.');
   await prepare(root);
-  await mkdir(skills, { recursive: true });
-  const link = async (target, location) => {
-    if (existsSync(location)) return;
-    await symlink(target, location, process.platform === 'win32' ? 'junction' : 'dir');
-  };
-  for (const name of await readdir(join(root, 'skills'))) {
-    const target = join(root, 'skills', name);
-    if (existsSync(join(target, 'SKILL.md'))) await link(target, join(skills, name));
-  }
+  await linkRuntimeSkills(root, skills);
   await link(root, join(home, '.understand-anything-plugin'));
   const result = await findRuntime(skillDirectory, true);
   await ensureRuntime(result);

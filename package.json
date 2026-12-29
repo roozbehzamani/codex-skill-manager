@@ -23,6 +23,7 @@
       "public/**",
       "codex.mjs",
       "manager.mjs",
+      "mcp/**",
       "git-manager.mjs",
       "understanding/**",
       "http-panel.mjs"
@@ -43,6 +44,7 @@
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "5.3.1",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "electron-updater": "6.8.11",
     "js-yaml": "4.3.3"
   }

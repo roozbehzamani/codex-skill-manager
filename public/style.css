@@ -330,3 +330,56 @@ input::placeholder { color: #656e66; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #e6eee7;
+  --muted: #aab8ae;
+  --line: #39473e;
+  --paper: #202923;
+  --canvas: #151b18;
+  --green: #9ad4ad;
+  --soft-green: #2d4937;
+  --warm: #4a3822;
+}
+[data-theme='dark'] .topbar { background: #17221b; border-bottom: 1px solid var(--line); }
+[data-theme='dark'] .hero h1 { color: var(--ink); }
+[data-theme='dark'] :focus-visible { outline-color: #9ad4ad; }
+[data-theme='dark'] .button:hover:not(:disabled), [data-theme='dark'] select:hover:not(:disabled) { border-color: #739780; background: #303e34; }
+[data-theme='dark'] .primary { color: #10281a; background: #9ad4ad; border-color: #9ad4ad; }
+[data-theme='dark'] .primary:hover:not(:disabled) { background: #b4e4c4; border-color: #b4e4c4; }
+[data-theme='dark'] input::placeholder { color: var(--muted); }
+[data-theme='dark'] .stat.selected { border-color: #80aa8c; box-shadow: inset 0 0 0 1px #80aa8c; background: #273a2e; }
+[data-theme='dark'] .all-symbol { background: #353c55; color: #c2caef; }
+[data-theme='dark'] .off-symbol { color: #f2c785; }
+[data-theme='dark'] .surface { box-shadow: 0 2px 8px #0003; }
+[data-theme='dark'] .repo, [data-theme='dark'] .preview, [data-theme='dark'] .git-grid-header { background: #19221c; border-color: var(--line); }
+[data-theme='dark'] .sync-results, [data-theme='dark'] .notice, [data-theme='dark'] .ua-progress { background: #233d2d; color: #b9e2c4; border-color: #476b50; }
+[data-theme='dark'] .sync-results.warning, [data-theme='dark'] .notice.warning { background: #493820; color: #f4d5a4; border-color: #7e6134; }
+[data-theme='dark'] .skill-list, [data-theme='dark'] .preview, [data-theme='dark'] .git-branch-options { scrollbar-color: #546c59 transparent; }
+[data-theme='dark'] .skill-row, [data-theme='dark'] .app-tabs { border-bottom-color: var(--line); }
+[data-theme='dark'] .skill-row.selected { border-inline-start-color: #9ad4ad; }
+[data-theme='dark'] .skill-row.selected, [data-theme='dark'] .git-project-row.selected, [data-theme='dark'] .ua-row.selected { background: #293e30; }
+[data-theme='dark'] .skill-row:hover { background: #2c3a31; }
+[data-theme='dark'] .skill-icon, [data-theme='dark'] .git-branch-option:hover, [data-theme='dark'] .git-branch-option.active { color: var(--green); background: var(--soft-green); }
+[data-theme='dark'] .chip { color: var(--muted); background: var(--canvas); border-color: var(--line); }
+[data-theme='dark'] .switch { background: #687a6a; }
+[data-theme='dark'] .switch[aria-checked='true'] { background: #548c66; }
+[data-theme='dark'] .detail-kicker { color: var(--green); }
+[data-theme='dark'] .file-controls [aria-pressed='true'] { border-color: #699879; }
+[data-theme='dark'] .document blockquote { border-inline-start-color: #739780; }
+[data-theme='dark'] .document :not(pre) > code, [data-theme='dark'] .document pre { background: #29372e; border-color: var(--line); }
+[data-theme='dark'] .settings-error, [data-theme='dark'] .danger-button { color: #ffb4a8; }
+[data-theme='dark'] .danger-button:hover:not(:disabled) { background: #4e2b27; border-color: #aa695d; }
+[data-theme='dark'] .signal, [data-theme='dark'] .git-signal.dirty { background: #4e3c24; color: #f2c785; }
+[data-theme='dark'] .signal.problem, [data-theme='dark'] .git-signal.problem { background: #4e2b27; color: #ffb4a8; }
+[data-theme='dark'] .git-signal { background: #344039; color: #c3d0c5; }
+[data-theme='dark'] .git-signal.clean { background: #2d4937; color: #aee6bb; }
+[data-theme='dark'] .git-signal.incoming { background: #303e59; color: #bbd5ff; }
+[data-theme='dark'] .git-branch-menu { border-color: #536c59; box-shadow: 0 12px 28px #0006; }
+[data-theme='dark'] #ua-progress-bar, [data-theme='dark'] #ua-progress-bar::-webkit-progress-bar { background: #3c5744; }
+[data-theme='dark'] .ua-analysis.stale .ua-state { color: #f2c785; }
+[data-theme='dark'] .ua-analysis.stale { background: #403325; border-color: #7e6134; }
+[data-theme='dark'] .ua-analysis.ready { background: #263c2e; }
+.git-dialog-content textarea { color: var(--ink); background: var(--paper); }
+#mcp-dialog p { margin-block: 12px; line-height: 1.8; }

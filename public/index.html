@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7f4">
   <title>مدیریت اسکیل‌های Codex</title>
+  <script src="/preferences.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script src="/locale.js" defer></script>
   <script src="/app.js" defer></script>
@@ -21,6 +22,8 @@
       <div class="topbar-actions">
         <span class="local-mark"><span class="dot" aria-hidden="true"></span> پنل محلی</span>
         <label for="language" class="sr-only">زبان</label><select id="language"><option value="fa">فارسی</option><option value="en">English</option></select>
+        <label for="theme" class="sr-only">تم برنامه</label><select id="theme"><option value="system">مطابق سیستم</option><option value="light">روشن</option><option value="dark">تاریک</option></select>
+        <button id="open-mcp" class="button topbar-settings" type="button" hidden>MCP</button>
         <button id="open-update" class="button topbar-settings" type="button" hidden>آپدیت برنامه</button>
         <button id="open-settings" class="button topbar-settings" type="button" hidden>تنظیمات مسیرها</button>
       </div>
@@ -135,6 +138,7 @@
         <div class="git-toolbar">
           <button id="ua-refresh" class="button" type="button">↻ <span>بازخوانی وضعیت</span></button>
           <button id="ua-install" class="button primary" type="button" hidden>نصب Understanding Anything</button>
+          <button id="ua-update" class="button primary" type="button" hidden>به‌روزرسانی Understanding Anything</button>
         </div>
       </div>
       <div class="notice ua-progress" id="ua-progress" hidden>
@@ -241,6 +245,12 @@
     <div class="section-heading"><h2 id="update-title">آپدیت برنامه</h2><button id="close-update" class="button" type="button">بستن</button></div>
     <p id="update-description" aria-live="polite"></p>
     <div class="settings-actions"><button id="update-action" class="button primary" type="button"></button></div>
+  </dialog>
+  <dialog id="mcp-dialog" class="settings surface update-dialog" aria-labelledby="mcp-title">
+    <div class="section-heading"><h2 id="mcp-title">اتصال MCP به Codex</h2><button id="close-mcp" class="button" type="button">بستن</button></div>
+    <p class="quiet">با MCP می‌توانید اسکیل‌ها، پروژه‌های Git و تحلیل‌ها را مستقیماً از Codex مدیریت کنید. هنگام استفاده، برنامه باید باز باشد.</p>
+    <p id="mcp-status" role="status" aria-live="polite"></p>
+    <div class="settings-actions"><button id="connect-mcp" class="button primary" type="button">اتصال به Codex</button></div>
   </dialog>
 </body>
 </html>

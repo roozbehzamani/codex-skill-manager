@@ -1,14 +1,17 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { unlinkSync } from 'node:fs';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startPanel } from '../http-panel.mjs';
 import { ManagerError } from '../manager.mjs';
 import { createUpdates } from './updates.mjs';
+import { codexConnection } from '../mcp/connection.mjs';
 
 let window;
 let panel;
+let mcpSession;
 
 async function openWindow() {
   const profile = app.getPath('userData');
@@ -16,11 +19,20 @@ async function openWindow() {
   const languageFile = join(profile, 'language.txt');
   const preference = await readFile(languageFile, 'utf8').catch(() => null);
   const language = ['fa', 'en'].includes(preference) ? preference : app.getLocale().startsWith('fa') ? 'fa' : 'en';
+  const themeFile = join(profile, 'theme.txt');
+  const savedTheme = await readFile(themeFile, 'utf8').catch(() => null);
+  const theme = ['system', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'system';
+  nativeTheme.themeSource = theme;
   const key = randomBytes(32).toString('hex');
-  panel = await startPanel({ desktopKey: key, settingsPath: join(profile, 'settings.local.json') });
+  const mcpKey = randomBytes(32).toString('hex');
+  panel = await startPanel({ desktopKey: key, mcpKey, settingsPath: join(profile, 'settings.local.json') });
+  mcpSession = join(profile, 'mcp-session.json');
+  const temporary = mcpSession + '.tmp';
+  await writeFile(temporary, JSON.stringify({ origin: panel.origin, key: mcpKey, pid: process.pid }), { mode: 0o600 });
+  await rename(temporary, mcpSession);
   window = new BrowserWindow({
     width: 1320, height: 920, minWidth: 420, minHeight: 600,
-    backgroundColor: '#f5f7f2', show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#151b18' : '#f5f7f2', show: false,
     icon: fileURLToPath(new URL('./icon.ico', import.meta.url)),
     webPreferences: {
       preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
@@ -69,14 +81,23 @@ async function openWindow() {
   ipcMain.handle('skills:language', async (event, value) => {
     if (localSender(event) && ['fa', 'en'].includes(value)) await writeFile(languageFile, value, 'utf8');
   });
+  ipcMain.handle('skills:theme', async (event, value) => {
+    if (!localSender(event) || !['system', 'light', 'dark'].includes(value)) throw new Error('Invalid theme.');
+    await writeFile(themeFile, value, 'utf8');
+    nativeTheme.themeSource = value;
+  });
+  ipcMain.handle('skills:mcp', (event, action) => localSender(event) ? codexConnection(profile, action) : null);
   const updates = createUpdates(app, (state) => {
     if (!content.isDestroyed()) content.send('skills:update-state', state);
   });
   ipcMain.handle('skills:update', (event, action) => localSender(event) ? updates(action) : null);
 
-  window.once('ready-to-show', () => window.show());
+  window.once('ready-to-show', () => {
+    window.maximize();
+    window.show();
+  });
   window.on('closed', () => { dashboard?.destroy(); window = null; });
-  await window.loadURL(`${panel.origin}/?lang=${language}`);
+  await window.loadURL(`${panel.origin}/?lang=${language}&theme=${theme}`);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -87,7 +108,12 @@ else {
     window.focus();
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => panel?.close());
+  app.on('before-quit', () => {
+    panel?.close();
+    if (mcpSession) {
+      try { unlinkSync(mcpSession); } catch { /* The session may already be gone. */ }
+    }
+  });
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     return openWindow();

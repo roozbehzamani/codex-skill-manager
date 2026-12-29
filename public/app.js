@@ -744,6 +744,23 @@ function showUpdate(state) {
 }
 
 if (window.skillDesktop) {
+  const mcpStatus = async (action) => {
+    const button = $('connect-mcp');
+    button.disabled = true;
+    $('mcp-status').textContent = tr('در حال بررسی اتصال…');
+    try {
+      const result = await window.skillDesktop.mcp(action);
+      $('mcp-status').textContent = tr(result.registered
+        ? 'اتصال ثبت شده است. برای استفاده از ابزارها، یک نشست جدید Codex باز کنید.'
+        : 'اتصال هنوز ثبت نشده است.');
+    } catch {
+      $('mcp-status').textContent = tr('ثبت اتصال ممکن نشد. نصب Codex CLI و مسیر آن را بررسی کنید.');
+    } finally { button.disabled = false; }
+  };
+  $('open-mcp').hidden = false;
+  $('open-mcp').onclick = () => { $('mcp-dialog').showModal(); mcpStatus('status'); };
+  $('close-mcp').onclick = () => $('mcp-dialog').close();
+  $('connect-mcp').onclick = () => mcpStatus('connect');
   window.skillDesktop.onUpdate(showUpdate);
   window.skillDesktop.update('status').then(showUpdate).catch(() => {});
   $('open-update').onclick = () => $('updates').showModal();

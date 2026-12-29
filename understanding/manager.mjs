@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { join, relative, isAbsolute, sep } from 'node:path';
 import { ManagerError } from '../manager.mjs';
-import { findRuntime, installRuntime, ensureRuntime, dashboard } from './runtime.mjs';
+import { findRuntime, installRuntime, previewRuntimeUpdate, updateRuntime, ensureRuntime, dashboard } from './runtime.mjs';
 import { generate } from './analysis.mjs';
 import { exportFiles, publish, publicationSnapshot } from './publish.mjs';
 import { kinds, graphs, read, snapshot, digest, changedFiles, cachePath, lookup, freshness } from './storage.mjs';
@@ -22,7 +22,11 @@ export function createUnderstandingManager({ gitManager, profile, skillDirectory
   let closed = false;
 
   async function checkStorage(project) {
-    const path = relative(project.path, await realpath(root));
+    const directory = await realpath(root).catch(async (cause) => {
+      if (cause.code !== 'ENOENT') throw cause;
+      return join(await realpath(profile), 'understanding');
+    });
+    const path = relative(project.path, directory);
     if (!isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep)) throw error('پوشهٔ داده‌های پنل باید خارج از پروژه باشد.');
   }
 
@@ -226,6 +230,25 @@ export function createUnderstandingManager({ gitManager, profile, skillDirectory
 
   return {
     list,
+    async result({ id, kind, section, offset = '0', limit = '50' }) {
+      const { subject } = await target({ id, kind });
+      const record = await lookup(root, subject, kind);
+      if (!record) throw error('ابتدا تحلیل را بسازید.');
+      const result = record.result;
+      const status = freshness(subject, kind, record);
+      const fields = Object.entries(result).map(([name, value]) => ({
+        name, ...(Array.isArray(value) || typeof value === 'string' ? { length: value.length } : {}),
+      }));
+      if (!section) return { status, fields };
+      if (!Object.hasOwn(result, section)) throw invalid();
+      const start = Number(offset);
+      const count = Number(limit);
+      if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(count) || count < 1 || count > 100) throw invalid();
+      const value = result[section];
+      if (Array.isArray(value)) return { status, total: value.length, offset: start, items: value.slice(start, start + count) };
+      const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+      return { status, total: serialized.length, offset: start, text: serialized.slice(start, start + count * 100) };
+    },
     progress() {
       if (!job) return { message: '', cancellable: false };
       const { message, startedAt, percentage, batch, fileCount, codexSteps, codexPlan, cancellable } = job;
@@ -263,6 +286,16 @@ export function createUnderstandingManager({ gitManager, profile, skillDirectory
           job.message = 'در حال نصب Understanding Anything…';
           await installRuntime(skillDirectory());
           return { installed: true };
+        }
+        if (action === 'update-preview') {
+          job.message = 'در حال بررسی نسخهٔ جدید Understanding Anything…';
+          return await previewRuntimeUpdate(await runtime(skillDirectory()));
+        }
+        if (action === 'update') {
+          job.message = 'در حال به‌روزرسانی Understanding Anything…';
+          viewer?.close();
+          viewer = null;
+          return await updateRuntime(await runtime(skillDirectory()), body, (message) => { job.message = message; });
         }
         if (action === 'group') return await saveGroup(body);
         if (action === 'remove-group') return await removeGroup(body);

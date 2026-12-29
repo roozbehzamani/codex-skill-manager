@@ -1,15 +1,44 @@
 # Codex Skill Manager
 
-Codex Skill Manager is a Windows desktop app for browsing, creating, and editing Codex skills. It shows which skills Codex has enabled and can synchronize skills backed by local Git checkouts. The interface is available in English and Persian, with right-to-left layout and bundled Vazirmatn fonts.
+Codex Skill Manager is a Windows desktop app for managing Codex skills, working with Git repositories, and exploring code with Understanding Anything. It supports English and Persian, including right-to-left layout, bundled Vazirmatn fonts, and light, dark, and system themes.
+
+| Tab | What you can do |
+| --- | --- |
+| **Skill Manager** | Browse, edit, and enable skills. Keep them local or sync them with one or more Git repositories. |
+| **Git Manager** | Check branch status, switch branches, stash changes, and pull or push from the projects you add. |
+| **Understanding Anything** | Analyze a project with Codex, map dependencies across repositories, and open interactive dashboards. |
 
 ## Install on Windows
 
-1. Install Codex CLI and make sure `codex --version` runs in a terminal. Install Git if you plan to synchronize repositories. [Codex CLI installation](https://developers.openai.com/codex/cli/)
-2. Download the Windows x64 setup `.exe` from **Releases**, or open the latest successful **Build Windows installer** run under **Actions**, download `windows-installer`, and extract the setup `.exe` from the ZIP.
-3. Run the installer and open **Codex Skill Manager** from the Start menu. The installer includes its desktop runtime.
-4. Open **Location settings** and choose your workspace. For a local-only setup, turn off repository discovery and leave the repository list empty.
+1. Install Codex CLI and verify that `codex --version` works in a terminal. Install Git for repository management and project analysis. [Codex CLI installation](https://developers.openai.com/codex/cli/)
+2. Download `Codex-Skill-Manager-Setup-<version>-x64.exe` and run it. The installer includes Electron, so you only need the setup file. [Latest release](https://github.com/roozbehzamani/codex-skill-manager/releases/latest)
+3. Open **Codex Skill Manager** from the Start menu. The main window opens maximized, with the Windows taskbar and window controls accessible.
+4. Open **Location settings** and choose your workspace. For local skills only, turn off repository discovery and leave the repository list empty. For shared and personal skills, add each local checkout and its skill source folder.
 
 The Windows installer is unsigned, so Windows may show a SmartScreen prompt. Settings are stored in your user profile and are available when you install a newer build over the existing version.
+
+Use the theme selector in the top bar to choose **System**, **Light**, or **Dark**. Changes take effect immediately and the app remembers your choice. The external Understanding Anything dashboard has its own appearance settings.
+
+## Control the app with Codex (MCP)
+
+1. Open the desktop app and select **MCP** in the top bar.
+2. Select **Connect to Codex** to register the local `codex-skill-manager` MCP server with the Codex CLI. No API key or additional Node.js installation is needed for the installed app.
+3. Start a new Codex session so it can discover the tools. Keep the desktop app running while using MCP.
+
+The server uses the active desktop profile and the same local operations as the panel. You can ask Codex to:
+
+- List skills, inspect their files, enable or disable them, and create or edit skills with revision checks.
+- Check configured skill repositories, synchronize selected repositories, or preview and push reviewed changes.
+- Inspect Git project statuses, branches and stashes, add or remove projects, switch branches, pull, stash, restore, and push reviewed changes.
+- Manage Understanding Anything groups and installation, start or cancel analyses, check progress, and read saved results without opening the graphical dashboard.
+
+Long-running analyses start in the background. Use `understanding_job` and `understanding_progress` to track their completion. Results are saved locally by default. Publication requires the separate publication decision tool and a valid preview token. Git push tools also require the current preview or project token.
+
+To verify registration, run `codex mcp get codex-skill-manager`. If you reinstall the app at a different location, use **Connect to Codex** again to update the command. The connection runs locally over MCP stdio and authenticated loopback HTTP. Each desktop session uses a fresh key stored only in the local app profile.
+
+## Update the app
+
+The Windows release checks for updates at startup and every 30 minutes. To update manually, open **App update**, select **Check for updates**, then **Download update**. When the download finishes, select **Install and restart**. Your settings, project list, and local analyses stay in your user profile.
 
 ## Manage skills
 
@@ -44,19 +73,39 @@ Open the **Git Manager** tab and add existing local Git checkouts using their fo
 
 ## Understanding Anything
 
-Add repositories in **Git Manager**, then open **Understanding Anything**. The tab detects an existing installation. To install the tools from [Understand Anything](https://github.com/Egonex-AI/Understand-Anything), use **Install Understanding Anything** with Git, Node.js 22 or later, and npm on PATH. Sign in to Codex CLI before running an analysis.
+Add repositories in **Git Manager**, then open **Understanding Anything**. The tab uses the same project list and detects an existing installation. If the tools are missing, select **Install Understanding Anything**. This requires Git, Node.js 22 or later, and npm on PATH. Sign in to Codex CLI before running an analysis. [Understanding Anything project](https://github.com/Egonex-AI/Understand-Anything)
 
-- Select **Code**, **Domain**, **Knowledge**, **Diff**, or **Figma** to create or refresh a graph. Diff uses the code graph (building it if necessary) and the current branch's changes. Figma requires a file link or key and the environment variable `FIGMA_TOKEN`.
-- Follow estimated progress, elapsed time, and completed file batches while an analysis runs. Time remaining is estimated from completed Codex batches when enough timing data is available.
-- Use **Onboard** for a guide, **Explain** for a file or symbol, or **Chat** for a question. Codex reads the selected project when you request an analysis. The app reuses matching results for unchanged sources.
-- Select two or more projects and choose **Create group** to map service dependencies across repositories. Open **Dashboard** to explore a project graph or the group map in the installed Understanding Anything viewer.
-- **Local only** stores the result in the app profile outside the checkout. Closing the publication dialog has the same effect. Group maps and answers stay local. **Commit and push** publishes the listed files to the current branch's upstream after confirmation. The branch must be synchronized with the remote.
+For an existing Git-based installation, select **Update Understanding Anything** to fetch its upstream and review incoming commits. The update uses a fast-forward-only merge and rebuilds the runtime dependencies. If local changes exist, you can explicitly choose **Stash and update** to save them in a named Git stash for later review or restoration. The local analysis cache stays available. The same update workflow is available through MCP.
 
-## Builds and app updates
+### Choose an analysis
+
+| Action | Result |
+| --- | --- |
+| **Code** | A map of files, symbols, imports, and dependencies. |
+| **Domain** | Business rules, entities, and workflows traced through the source. |
+| **Knowledge** | A topic map based on documentation, wiki pages, or code. |
+| **Diff** | Changed files and affected components on the current branch. The app builds a code graph first if needed. |
+| **Figma** | A design graph from a file link or key. Set `FIGMA_TOKEN` before starting the app. |
+| **Onboard** | A guide to the architecture, entry points, and important files. |
+| **Explain** and **Chat** | An explanation of a file or symbol, or an answer to a project question. |
+
+Each action shows whether the result needs to be created or updated. The app reuses current results for unchanged sources. For Figma, it checks the remote file version. During analysis, the progress bar shows the current stage, estimated percentage, and elapsed time. Code analysis also shows completed files and batches. A remaining-time estimate appears when enough batch timing data is available. Use **Cancel analysis** to stop an active run.
+
+### Explore projects and groups
+
+Choose a graph type and select **Dashboard** to open the interactive viewer. To map dependencies across services, select at least two projects, choose **Create group**, and run **Group analysis**. The group dashboard shows each repository and the connections Codex found in the source.
+
+### Keep results local or publish them
+
+**Local only** saves the analysis in the app profile outside the checkout, so the new files stay out of Git changes. Closing the publication dialog keeps the result local. Group maps and answers always stay local.
+
+**Commit and push** shows the destination and files before publishing. Enter a commit message and confirm to send the listed files to the current branch's upstream. The branch must be synchronized with the remote.
+
+## Windows builds and releases
 
 Every push to `main` runs the [Windows installer workflow](.github/workflows/release.yml). The resulting `windows-installer` artifact contains the setup `.exe` and update metadata. If the repository is private, people with repository access can download the artifact and run the installer to upgrade.
 
-Installers built with an update feed check for releases when the app opens and periodically while it runs. The **App update** dialog lets you download a newer release and choose when to install it. The workflow publishes to GitHub Releases when the repository is public. Token-free in-app updates use that public feed.
+For public repositories, the workflow publishes the installer, blockmap, and `latest.yml` to GitHub Releases. The installed app uses this public update feed without a GitHub token.
 
 ## Develop locally
 
@@ -67,7 +116,7 @@ npm ci
 npm start
 ```
 
-Run `npm run dist` to build an unsigned setup executable in `dist/` for local distribution. This build has no update feed. Run `npm test` to exercise the Codex, editing, and Git workflows against temporary profiles and fixture repositories.
+Run `npm run dist` to build an unsigned setup executable in `dist/` for local distribution. This build has no update feed. Run `npm test` to exercise skill editing, Git operations, and analysis storage, progress, and cancellation against temporary profiles and fixture repositories.
 
 For the browser interface, run `node server.mjs --open` or launch [Start.cmd](Start.cmd). Copy [settings.example.json](settings.example.json) to `settings.local.json` to customize the browser instance. Set `repositories` to `[]` for local-only usage. Keep machine-specific paths in that local file.
 

@@ -65,6 +65,8 @@ async function inspect(project) {
   } catch { return { ...base, available: false }; }
 }
 
+export { inspect as inspectGitProject };
+
 function requireAvailable(info) {
   if (!info.available) throw error('مخزن در دسترس نیست');
 }

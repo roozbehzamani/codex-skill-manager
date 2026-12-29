@@ -12,6 +12,7 @@ const staticFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/locale.js', ['locale.js', 'text/javascript; charset=utf-8']],
+  ['/preferences.js', ['preferences.js', 'text/javascript; charset=utf-8']],
   ['/git-manager.js', ['git-manager.js', 'text/javascript; charset=utf-8']],
   ['/understanding.js', ['understanding.js', 'text/javascript; charset=utf-8']],
 ]);
@@ -52,7 +53,7 @@ async function storeSettings(path, settings) {
 }
 
 async function handleRequest(state, request, response) {
-  const { origin, desktopKey, settingsPath, manager } = state;
+  const { origin, desktopKey, mcpKey, settingsPath, manager } = state;
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
@@ -61,9 +62,10 @@ async function handleRequest(state, request, response) {
 
   try {
     if (!origin || request.headers.host !== new URL(origin).host) throw new ManagerError('آدرس پنل معتبر نیست.', 403);
-    if (desktopKey && request.headers['x-desktop-session'] !== desktopKey) throw new ManagerError('نشست دسکتاپ معتبر نیست.', 403);
     const url = new URL(request.url, origin);
     const { pathname: route, searchParams } = url;
+    const mcp = Boolean(mcpKey && request.headers['x-mcp-session'] === mcpKey && route.startsWith('/api/'));
+    if (desktopKey && request.headers['x-desktop-session'] !== desktopKey && !mcp) throw new ManagerError('نشست دسکتاپ معتبر نیست.', 403);
     const visitingPanel = request.method === 'GET' && route === '/' && request.headers['sec-fetch-mode'] === 'navigate';
     if (request.headers['sec-fetch-site'] === 'cross-site' && !visitingPanel) throw new ManagerError('مبدأ درخواست معتبر نیست.', 403);
     const project = searchParams.get('project');
@@ -80,6 +82,8 @@ async function handleRequest(state, request, response) {
       if (route === '/api/git/projects') return json(response, 200, await state.gitManager.list());
       if (route === '/api/understanding/projects') return json(response, 200, await state.understanding.list());
       if (route === '/api/understanding/progress') return json(response, 200, state.understanding.progress());
+      if (mcp && route === '/api/mcp/understanding/job') return json(response, 200, state.analysisJob || { status: 'idle' });
+      if (mcp && route === '/api/mcp/understanding/result') return json(response, 200, await state.understanding.result(Object.fromEntries(searchParams)));
       if (settingsPath && route === '/api/settings') return json(response, 200, manager.locations);
       if (route === '/api/skills') return json(response, 200, await manager.list(project));
       const match = route.match(/^\/api\/skills\/([a-f0-9]{24})(\/file)?$/);
@@ -92,6 +96,17 @@ async function handleRequest(state, request, response) {
         throw new ManagerError('مبدأ یا نوع درخواست معتبر نیست.', 403);
       }
       const body = await payload(request, ['/api/skills/add', '/api/skills/edit', '/api/git/pull', '/api/git/remove'].includes(route) ? 1_600_000 : undefined);
+      if (mcp && ['/api/mcp/understanding/start', '/api/mcp/understanding/update'].includes(route)) {
+        if (state.analysisJob?.status === 'running' || state.understanding.progress().message) throw new ManagerError('عملیات دیگری در حال انجام است.', 409);
+        const job = { id: randomUUID(), status: 'running' };
+        state.analysisJob = job;
+        const action = route.endsWith('/update') ? 'update' : 'run';
+        state.write(() => state.understanding.action(action, body)).then(
+          (result) => Object.assign(job, { status: 'completed', result }),
+          (error) => Object.assign(job, { status: 'failed', error: error instanceof ManagerError ? error.message : 'Analysis failed.' }),
+        );
+        return json(response, 202, job);
+      }
       if (route === '/api/git/add') return json(response, 201, await state.write(() => state.gitManager.add(body)));
       if (route === '/api/git/remove') return json(response, 200, await state.write(() => state.gitManager.remove(body)));
       if (route === '/api/git/action') return json(response, 200, await state.write(() => state.gitManager.action(body)));
@@ -149,9 +164,10 @@ async function handleRequest(state, request, response) {
   }
 }
 
-export async function startPanel({ cwd, port = 0, desktopKey, settingsPath } = {}) {
+export async function startPanel({ cwd, port = 0, desktopKey, mcpKey, settingsPath } = {}) {
   if (Boolean(settingsPath) !== Boolean(desktopKey)) throw new Error('Desktop settings require a desktop session.');
-  const state = { cwd, desktopKey, settingsPath, manager: await createManager(cwd, { settingsPath }) };
+  if (mcpKey && !desktopKey) throw new Error('MCP requires a desktop session.');
+  const state = { cwd, desktopKey, mcpKey, settingsPath, manager: await createManager(cwd, { settingsPath }) };
   const gitProjectsPath = settingsPath ? join(dirname(settingsPath), 'git-projects.json') : join(homedir(), '.codex-skill-manager', 'git-projects.json');
   state.gitManager = createGitManager(gitProjectsPath, storeSettings);
   state.understanding = createUnderstandingManager({
