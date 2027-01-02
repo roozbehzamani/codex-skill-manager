@@ -252,6 +252,17 @@ input::placeholder { color: #656e66; }
 .ua-progress-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; color: var(--muted); font-size: 12px; }
 .ua-progress-metric { display: inline-flex; align-items: baseline; gap: 5px; }
 .ua-progress-metric bdi { color: var(--ink); font-weight: 650; }
+.ua-job-row { display: flex; align-items: flex-start; gap: 16px; padding: 16px 18px; border-top: 1px solid var(--line); }
+.ua-job-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ua-dismiss { min-width: 34px; padding-inline: 8px; font-size: 20px; line-height: 1; }
+#ua-results { width: min(840px, calc(100% - 28px)); max-height: 85vh; overflow: auto; }
+#ua-results-list { display: grid; gap: 12px; margin-block-start: 16px; }
+.ua-result-row { display: grid; gap: 9px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.ua-result-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.ua-result-details summary { cursor: pointer; color: var(--green); }
+.ua-result-details[open] { display: grid; gap: 8px; }
+.ua-job-bar { width: 100%; height: 8px; accent-color: var(--green); }
+@media (max-width: 600px) { .ua-job-row { flex-direction: column; } .ua-job-row .ua-progress-main { width: 100%; } }
 .ua-row { border-top: 1px solid var(--line); padding: 16px 18px; }
 .ua-row:last-child { border-radius: 0 0 var(--radius) var(--radius); }
 .ua-row.selected { background: #f2f7ef; }

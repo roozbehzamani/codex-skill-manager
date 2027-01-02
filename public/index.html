@@ -112,6 +112,7 @@
         <div><h1>Git Manager</h1><p>وضعیت شاخه‌های راه دور بر اساس آخرین Fetch است.</p></div>
         <div class="git-toolbar">
           <button id="git-refresh" class="button" type="button">↻ <span>بازخوانی وضعیت</span></button>
+          <button id="git-add-folder" class="button" type="button">افزودن از پوشهٔ مادر</button>
           <button id="git-add" class="button primary" type="button">＋ <span>افزودن پروژه</span></button>
         </div>
       </div>
@@ -137,6 +138,7 @@
         <div><h1>Understanding Anything</h1><p id="ua-runtime"></p></div>
         <div class="git-toolbar">
           <button id="ua-refresh" class="button" type="button">↻ <span>بازخوانی وضعیت</span></button>
+          <button id="ua-open-results" class="button primary" type="button" hidden>تحلیل‌های تکمیل‌شده</button>
           <button id="ua-install" class="button primary" type="button" hidden>نصب Understanding Anything</button>
           <button id="ua-update" class="button primary" type="button" hidden>به‌روزرسانی Understanding Anything</button>
         </div>
@@ -150,8 +152,11 @@
           <progress id="ua-progress-bar" max="100" value="0" aria-label="پیشرفت تقریبی تحلیل" hidden></progress>
           <div id="ua-progress-metrics" class="ua-progress-metrics" hidden></div>
         </div>
-        <button class="button" id="ua-cancel" type="button">لغو تحلیل</button>
       </div>
+      <section id="ua-jobs" class="surface git-table" hidden>
+        <div class="git-table-toolbar"><div class="title-group"><h2>کارهای تحلیل</h2><span id="ua-job-count" class="count"></span></div></div>
+        <div id="ua-job-list"></div>
+      </section>
       <div id="ua-notice" class="notice" role="status" hidden></div>
       <section id="ua-groups" class="surface git-table" hidden>
         <div class="git-table-toolbar"><h2>گروه‌های پروژه</h2></div>
@@ -169,6 +174,13 @@
       </section>
     </section>
   </main>
+  <dialog id="ua-results" class="settings surface" aria-labelledby="ua-results-title">
+    <div class="section-heading">
+      <h2 id="ua-results-title">تحلیل‌های تکمیل‌شده</h2>
+      <button id="ua-results-close" class="button" type="button">بعداً بررسی می‌کنم</button>
+    </div>
+    <div id="ua-results-list"></div>
+  </dialog>
   <dialog id="ua-dialog" class="settings surface git-dialog" aria-labelledby="ua-title">
     <form id="ua-form">
       <div class="section-heading"><h2 id="ua-title"></h2><button id="ua-close" class="button" type="button">بستن</button></div>

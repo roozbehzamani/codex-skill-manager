@@ -90,11 +90,26 @@ async function openWindow() {
   const updates = createUpdates(app, (state) => {
     if (!content.isDestroyed()) content.send('skills:update-state', state);
   });
-  ipcMain.handle('skills:update', (event, action) => localSender(event) ? updates(action) : null);
+  ipcMain.handle('skills:update', (event, action) => {
+    if (!localSender(event)) return null;
+    if (action === 'install' && panel.hasActiveJobs()) throw new Error('Complete or cancel active analyses first.');
+    return updates(action);
+  });
 
   window.once('ready-to-show', () => {
     window.maximize();
     window.show();
+  });
+  window.on('close', (event) => {
+    if (!panel.hasActiveJobs()) return;
+    const fa = new URL(content.getURL()).searchParams.get('lang') === 'fa';
+    const choice = dialog.showMessageBoxSync(window, {
+      type: 'warning', title: 'Codex Skill Manager',
+      message: fa ? 'تحلیل‌های فعال یا متوقف‌شده دارید.' : 'You have running or paused analyses.',
+      detail: fa ? 'با بستن برنامه، تحلیل‌های ناتمام پایان می‌یابند. برای ادامهٔ آن‌ها برنامه را باز نگه دارید.' : 'Closing the app ends unfinished analyses. Keep the app open to resume them.',
+      buttons: fa ? ['باز نگه داشتن برنامه', 'بستن برنامه'] : ['Keep app open', 'Close app'], defaultId: 0, cancelId: 0,
+    });
+    if (choice !== 1) event.preventDefault();
   });
   window.on('closed', () => { dashboard?.destroy(); window = null; });
   await window.loadURL(`${panel.origin}/?lang=${language}&theme=${theme}`);
@@ -108,7 +123,7 @@ else {
     window.focus();
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => {
+  app.on('will-quit', () => {
     panel?.close();
     if (mcpSession) {
       try { unlinkSync(mcpSession); } catch { /* The session may already be gone. */ }

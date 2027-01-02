@@ -30,9 +30,9 @@ The server uses the active desktop profile and the same local operations as the 
 - List skills, inspect their files, enable or disable them, and create or edit skills with revision checks.
 - Check configured skill repositories, synchronize selected repositories, or preview and push reviewed changes.
 - Inspect Git project statuses, branches and stashes, add or remove projects, switch branches, pull, stash, restore, and push reviewed changes.
-- Manage Understanding Anything groups and installation, start or cancel analyses, check progress, and read saved results without opening the graphical dashboard.
+- Manage Understanding Anything groups and installation, start, pause, resume or cancel analyses, check progress, and read saved results without opening the graphical dashboard.
 
-Long-running analyses start in the background. Use `understanding_job` and `understanding_progress` to track their completion. Results are saved locally by default. Publication requires the separate publication decision tool and a valid preview token. Git push tools also require the current preview or project token.
+Long-running analyses start in the background. Use `list_understanding_jobs`, `understanding_job` and `understanding_progress` to track jobs by ID. Use `pause_understanding_analysis` and `resume_understanding_analysis` to control a specific job. Results are saved locally by default. Publication requires the separate publication decision tool and a valid preview token. Git push tools also require the current preview or project token.
 
 To verify registration, run `codex mcp get codex-skill-manager`. If you reinstall the app at a different location, use **Connect to Codex** again to update the command. The connection runs locally over MCP stdio and authenticated loopback HTTP. Each desktop session uses a fresh key stored only in the local app profile.
 
@@ -65,6 +65,8 @@ To send changes, use **Push** on the repository card for existing commits, or **
 
 Open the **Git Manager** tab and add existing local Git checkouts using their folder paths. The tab remembers your projects in your local profile. Each project shows its current branch, uncommitted files, incoming and outgoing commits, and saved stashes. Remote status reflects the last fetch. Use **Fetch** to retrieve remote branch information explicitly, or **Refresh status** to inspect local state.
 
+Use **Add from parent folder** to recursively discover and register individual Git working trees, including linked worktrees and nested repositories. Existing registrations are skipped.
+
 - Search and select a local or remote branch in the branch picker, then confirm the switch.
 - **Pull** is available for a clean branch with no outgoing commits and a valid upstream. Select multiple projects to pull them in one operation.
 - **Push** shows the destination and pending files. Enter a commit message to commit all current changes and push them, or send existing local commits.
@@ -89,7 +91,12 @@ For an existing Git-based installation, select **Update Understanding Anything**
 | **Onboard** | A guide to the architecture, entry points, and important files. |
 | **Explain** and **Chat** | An explanation of a file or symbol, or an answer to a project question. |
 
-Each action shows whether the result needs to be created or updated. The app reuses current results for unchanged sources. For Figma, it checks the remote file version. During analysis, the progress bar shows the current stage, estimated percentage, and elapsed time. Code analysis also shows completed files and batches. A remaining-time estimate appears when enough batch timing data is available. Use **Cancel analysis** to stop an active run.
+Each action shows whether the result needs to be created or updated. The app reuses current results for unchanged sources. For Figma, it checks the remote file version. The **Analysis jobs** list shows each job's stage, estimated percentage, and elapsed time. Code analysis also shows completed files and batches. A remaining-time estimate appears when enough batch timing data is available.
+
+- Start multiple independent analyses and continue using Skills or Git Manager while they run.
+- Select **Pause** to interrupt the current Codex turn and retain the live conversation and completed batches. Local scanning steps pause at a checkpoint. Select **Resume** to continue when ready.
+- Keep the desktop app running while an analysis is paused. Paused jobs currently live in the active app session, so closing the app or restarting the computer ends unfinished jobs.
+- Select **Cancel analysis** to end a job. Completed analyses appear automatically in a shared results dialog with separate local and publication actions. Additional completions join the dialog as they finish. Close it to review later or dismiss a finished job from the progress list. Analysis results stay local until publication is explicitly requested.
 
 ### Explore projects and groups
 

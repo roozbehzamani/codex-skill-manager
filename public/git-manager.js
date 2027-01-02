@@ -182,6 +182,7 @@ function updateGitSelection() {
 function renderGit() {
   const { projects, busy, loaded } = gitState;
   $('git-add').disabled = busy;
+  $('git-add-folder').disabled = busy;
   $('git-refresh').disabled = busy;
   $('git-project-count').textContent = fa.format(projects.length);
   $('git-table-header').hidden = !projects.length;
@@ -292,19 +293,33 @@ function gitField(title, input) {
   return wrap;
 }
 
-function openAddProject() {
+function openAddProject(folder = false) {
   const input = node('input');
   input.dir = 'ltr';
   input.required = true;
-  input.placeholder = tr('مسیر پوشه پروژه');
+  const field = folder ? 'مسیر پوشهٔ مادر' : 'مسیر پوشه پروژه';
+  input.placeholder = tr(field);
   const controls = node('div', 'path-control');
   controls.append(input);
   if (window.skillDesktop) controls.append(gitButton('انتخاب پوشه', async () => {
     try { const path = await window.skillDesktop.chooseDirectory(input.value, language); if (path) input.value = path; }
     catch { $('git-dialog-error').textContent = tr('باز کردن پنجره انتخاب پوشه ممکن نشد.'); $('git-dialog-error').hidden = false; }
   }));
-  openGitDialog('افزودن پروژه', 'افزودن پروژه', [gitField('مسیر پوشه پروژه', controls)], () => gitRun(() => api('/api/git/add', { path: input.value.trim() }), 'پروژه اضافه شد.', { dialogError: true }));
+  const content = [gitField(field, controls)];
+  if (folder) content.push(node('p', 'quiet', tr('همهٔ مخزن‌های Git در این پوشه و زیرپوشه‌های آن جداگانه اضافه می‌شوند.')));
+  const title = folder ? 'افزودن از پوشهٔ مادر' : 'افزودن پروژه';
+  const route = folder ? 'add-folder' : 'add';
+  openGitDialog(title, title, content, () => gitRun(() => api('/api/git/' + route, { path: input.value.trim() }),
+    folder ? showFolderSummary : 'پروژه اضافه شد.', { dialogError: true }));
   input.focus();
+}
+
+function showFolderSummary({ added, existing, skipped }) {
+  const parts = [];
+  if (added.length) parts.push(fa.format(added.length) + ' ' + tr('پروژه اضافه شد.'));
+  if (existing) parts.push(fa.format(existing) + ' ' + tr('پروژه از قبل در فهرست بود.'));
+  if (skipped) parts.push(fa.format(skipped) + ' ' + tr('مسیر قابل بررسی نبود.'));
+  gitNotice(parts.join(' · ') || tr('هیچ مخزن Git در این پوشه پیدا نشد.'), skipped > 0 || !parts.length);
 }
 
 function confirmSwitch(project, branch) {
@@ -403,7 +418,8 @@ for (const [index, tab] of tabs.entries()) {
     target.click();
   };
 }
-$('git-add').onclick = openAddProject;
+$('git-add').onclick = () => openAddProject();
+$('git-add-folder').onclick = () => openAddProject(true);
 $('git-refresh').onclick = () => gitRun(async () => {}, '');
 $('git-select-all').onchange = () => {
   gitState.selected = new Set($('git-select-all').checked ? gitState.projects.map((project) => project.id) : []);

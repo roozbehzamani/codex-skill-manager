@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, realpath } from 'node:fs/promises';
-import { basename, dirname, isAbsolute } from 'node:path';
+import { mkdir, readdir, readFile, realpath } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { git as runGit, ManagerError } from './manager.mjs';
 
 const error = (message, status = 409) => new ManagerError(message, status);
@@ -104,6 +104,47 @@ export function createGitManager(path, save) {
     await save(path, projects);
   }
 
+  async function addFolder(body) {
+    if (typeof body.path !== 'string' || !isAbsolute(body.path)) throw error('مسیر پروژه باید مطلق باشد.', 400);
+    const root = await realpath(body.path).catch(() => null);
+    if (!root) throw error('خواندن پوشهٔ انتخاب‌شده ممکن نشد.', 400);
+    const projects = await readProjects();
+    const known = new Set(projects.map((project) => pathKey(project.path)));
+    const folders = [root];
+    const added = [];
+    let skipped = 0;
+    let existing = 0;
+    while (folders.length) {
+      const folder = folders.pop();
+      const entries = await readdir(folder, { withFileTypes: true }).catch(() => null);
+      if (!entries) {
+        if (folder === root) throw error('خواندن پوشهٔ انتخاب‌شده ممکن نشد.', 400);
+        skipped++;
+        continue;
+      }
+      for (const entry of entries) {
+        if (entry.name !== '.git' && entry.isDirectory()) folders.push(join(folder, entry.name));
+      }
+      if (!entries.some((entry) => entry.name === '.git' && (entry.isDirectory() || entry.isFile()))) continue;
+      if (known.has(pathKey(folder))) {
+        existing++;
+        continue;
+      }
+      const checkout = await repositoryRoot(folder).catch(() => null);
+      if (!checkout || pathKey(checkout) !== pathKey(folder)) {
+        skipped++;
+        continue;
+      }
+      known.add(pathKey(checkout));
+      added.push({ id: randomUUID(), path: checkout });
+    }
+    if (added.length) {
+      added.sort((a, b) => a.path.localeCompare(b.path));
+      await store([...projects, ...added]);
+    }
+    return { added, existing, skipped };
+  }
+
   async function get(id) {
     const project = (await readProjects()).find((item) => item.id === id);
     if (!project) throw error('پروژه انتخاب‌شده پیدا نشد.', 404);
@@ -197,6 +238,7 @@ export function createGitManager(path, save) {
       for (let i = 0; i < projects.length; i += 4) results.push(...await Promise.all(projects.slice(i, i + 4).map(inspect)));
       return results;
     },
+    addFolder,
     async add(body) {
       const root = await repositoryRoot(body.path);
       const projects = await readProjects();

@@ -83,6 +83,8 @@ test('MCP uses the live desktop profile, validates requests and shares Git and s
   }
   assert.equal(job.status, 'completed', JSON.stringify(job));
   assert.equal(job.result.fresh, true);
+  assert.equal((await call('understanding_job', { id: started.id })).id, started.id);
+  assert.ok((await call('list_understanding_jobs')).some((item) => item.id === started.id && item.status === 'completed'));
   await call('remove_git_projects', { ids: [added.id] });
   assert.deepEqual(await call('list_git_projects'), []);
   assert.equal(await readFile(join(repo, 'README.md'), 'utf8'), 'changed');

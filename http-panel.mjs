@@ -81,8 +81,14 @@ async function handleRequest(state, request, response) {
       if (route === '/api/bootstrap') return json(response, 200, { projects: manager.projects, repositories: await manager.repositories(), desktop: Boolean(settingsPath) });
       if (route === '/api/git/projects') return json(response, 200, await state.gitManager.list());
       if (route === '/api/understanding/projects') return json(response, 200, await state.understanding.list());
-      if (route === '/api/understanding/progress') return json(response, 200, state.understanding.progress());
-      if (mcp && route === '/api/mcp/understanding/job') return json(response, 200, state.analysisJob || { status: 'idle' });
+      if (route === '/api/understanding/progress') return json(response, 200, state.understanding.progress(searchParams.get('id'), searchParams.has('maintenance')));
+      if (route === '/api/understanding/jobs') return json(response, 200, state.understanding.jobs());
+      if (route === '/api/understanding/job' || mcp && route === '/api/mcp/understanding/job') {
+        const id = searchParams.get('id');
+        const update = state.analysisJob;
+        if (mcp && update && (id === update.id || !id && state.latestMcpJob === update.id)) return json(response, 200, update);
+        return json(response, 200, state.understanding.job(id || (mcp ? state.latestMcpJob : undefined)));
+      }
       if (mcp && route === '/api/mcp/understanding/result') return json(response, 200, await state.understanding.result(Object.fromEntries(searchParams)));
       if (settingsPath && route === '/api/settings') return json(response, 200, manager.locations);
       if (route === '/api/skills') return json(response, 200, await manager.list(project));
@@ -96,22 +102,33 @@ async function handleRequest(state, request, response) {
         throw new ManagerError('مبدأ یا نوع درخواست معتبر نیست.', 403);
       }
       const body = await payload(request, ['/api/skills/add', '/api/skills/edit', '/api/git/pull', '/api/git/remove'].includes(route) ? 1_600_000 : undefined);
-      if (mcp && ['/api/mcp/understanding/start', '/api/mcp/understanding/update'].includes(route)) {
+      if (route === '/api/understanding/start' || mcp && route === '/api/mcp/understanding/start') {
+        const job = state.understanding.start(body);
+        if (mcp) state.latestMcpJob = job.id;
+        return json(response, 202, job);
+      }
+      if (mcp && route === '/api/mcp/understanding/update') {
         if (state.analysisJob?.status === 'running' || state.understanding.progress().message) throw new ManagerError('عملیات دیگری در حال انجام است.', 409);
         const job = { id: randomUUID(), status: 'running' };
         state.analysisJob = job;
-        const action = route.endsWith('/update') ? 'update' : 'run';
-        state.write(() => state.understanding.action(action, body)).then(
+        state.latestMcpJob = job.id;
+        state.write(() => state.understanding.action('update', body)).then(
           (result) => Object.assign(job, { status: 'completed', result }),
           (error) => Object.assign(job, { status: 'failed', error: error instanceof ManagerError ? error.message : 'Analysis failed.' }),
         );
         return json(response, 202, job);
       }
       if (route === '/api/git/add') return json(response, 201, await state.write(() => state.gitManager.add(body)));
+      if (route === '/api/git/add-folder') return json(response, 200, await state.write(() => state.gitManager.addFolder(body)));
       if (route === '/api/git/remove') return json(response, 200, await state.write(() => state.gitManager.remove(body)));
       if (route === '/api/git/action') return json(response, 200, await state.write(() => state.gitManager.action(body)));
       if (route === '/api/git/pull') return json(response, 200, await state.write(() => state.gitManager.pullMany(body)));
-      if (route === '/api/understanding/cancel') return json(response, 200, state.understanding.cancel());
+      if (route === '/api/understanding/cancel') return json(response, 200, state.understanding.cancel(body.id));
+      if (route === '/api/understanding/pause') return json(response, 200, state.understanding.pause(body.id));
+      if (route === '/api/understanding/resume') return json(response, 200, state.understanding.resume(body.id));
+      if (route === '/api/understanding/dismiss') return json(response, 200, state.understanding.dismiss(body.id));
+      if (route === '/api/understanding/review') return json(response, 200, state.understanding.review(body.id));
+      if (route === '/api/understanding/run') return json(response, 200, await state.understanding.action('run', body));
       if (route.startsWith('/api/understanding/')) {
         const action = route.slice('/api/understanding/'.length);
         return json(response, 200, await state.write(() => state.understanding.action(action, body)));
@@ -188,6 +205,7 @@ export async function startPanel({ cwd, port = 0, desktopKey, mcpKey, settingsPa
   state.origin = `http://127.0.0.1:${server.address().port}`;
   return {
     origin: state.origin, isDashboard: state.understanding.isDashboard, closeDashboard: state.understanding.closeDashboard,
+    hasActiveJobs: state.understanding.hasActiveJobs,
     close() {
       state.understanding.close();
       server.close();

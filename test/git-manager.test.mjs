@@ -113,7 +113,21 @@ test('Git dashboard manages only registered projects with explicit Git actions',
 
     panel.close(); panel = await open();
     assert.equal((await list()).length, 2);
-    await call('remove', { ids: [other.id, added.id] });
+    const nested = join(source, 'nested', 'repository');
+    await mkdir(nested, { recursive: true });
+    git(nested, 'init', '-b', 'main');
+    const worktree = join(root, 'worktree');
+    git(source, 'worktree', 'add', '-b', 'fixture-worktree', worktree);
+    await call('add-folder', { path: root }, 403, { Origin: 'https://example.invalid' });
+    const discovered = await call('add-folder', { path: root });
+    assert.deepEqual(new Set(discovered.added.map(({ path }) => path)), new Set(await Promise.all([source, nested, worktree].map((path) => realpath(path)))));
+    assert.equal(discovered.existing, 2);
+    assert.equal(discovered.skipped, 0);
+    assert.equal((await list()).length, 5);
+    const repeated = await call('add-folder', { path: root });
+    assert.equal(repeated.added.length, 0);
+    assert.equal(repeated.existing, 5);
+    await call('remove', { ids: [other.id, added.id, ...discovered.added.map(({ id }) => id)] });
     assert.deepEqual(await list(), []);
     assert.equal(git(first, 'branch', '--show-current'), 'main');
     assert.equal(await readFile(join(second, 'README.md'), 'utf8'), 'edit');

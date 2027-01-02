@@ -43,7 +43,7 @@ test('Analysis reuses current graphs, keeps local output outside Git and publish
   const create = () => createUnderstandingManager({
     gitManager, store, profile: root, skillDirectory: () => null,
     runtime: async () => ({ root, version: 'fixture' }),
-    analyze: async ({ projects, kind, progress, signal }) => {
+    analyze: async ({ projects, kind, progress, signal, pause }) => {
       calls++;
       if (calls === 1 && kind === 'domain') {
         progress('در حال تحلیل با Codex…', {
@@ -52,6 +52,7 @@ test('Analysis reuses current graphs, keeps local output outside Git and publish
         });
         entered.resolve();
         await proceed.promise;
+        await pause.checkpoint();
       }
       if (kind === 'chat') {
         cancelReady.resolve();
@@ -69,6 +70,7 @@ test('Analysis reuses current graphs, keeps local output outside Git and publish
   assert.equal(calls, 0);
   const analysis = run('domain');
   await Promise.race([entered.promise, analysis]);
+  let independent;
   try {
     const progress = manager.progress();
     assert.equal(progress.percentage, 49);
@@ -80,24 +82,40 @@ test('Analysis reuses current graphs, keeps local output outside Git and publish
     assert.ok(progress.elapsedSeconds >= 0);
     assert.ok(progress.remainingSeconds > 0 && progress.remainingSeconds <= 180);
     assert.equal(progress.cancellable, true);
+    independent = await run('knowledge');
+    assert.ok(independent.decision.token);
+    assert.equal(manager.jobs().find((job) => job.kind === 'domain').status, 'running');
   } finally {
+    manager.pause(manager.jobs().find((job) => job.kind === 'domain').id);
     proceed.resolve();
   }
+  const firstJob = manager.jobs().find((job) => job.kind === 'domain').id;
+  await new Promise(setImmediate);
+  assert.equal(manager.job(firstJob).status, 'paused');
+  assert.equal(manager.job(firstJob).percentage, 49);
+  assert.throws(() => manager.dismiss(firstJob), /درخواست تحلیل معتبر نیست/);
+  assert.throws(() => manager.start({ kind: 'domain', id }), /عملیات دیگری/);
+  const group = await manager.action('group', { name: 'Services', ids: [id, other.id] });
+  assert.equal((await run('group', group.id)).decision, null);
+  assert.equal(manager.job(firstJob).status, 'paused');
+  manager.resume(firstJob);
   const local = await analysis;
   assert.equal(manager.progress().message, '');
   assert.equal(local.decision.canPush, true);
+  assert.equal(manager.dismiss(firstJob).dismissed, true);
+  assert.equal(manager.job(firstJob).result.decision.token, local.decision.token);
   assert.equal(git(folder, 'status', '--porcelain'), '');
   await choose(local.decision.token, 'local');
+  assert.equal(manager.job(firstJob).reviewed, true);
+  await choose(independent.decision.token, 'local');
   await assert.rejects(choose(local.decision.token, 'push'));
   assert.equal(git(folder, 'status', '--porcelain'), '');
   assert.equal(git(remote, 'rev-parse', 'main'), head);
-  const group = await manager.action('group', { name: 'Services', ids: [id, other.id] });
-  assert.equal((await run('group', group.id)).decision, null);
   manager.close();
   manager = create();
   assert.equal((await run('domain')).fresh, true);
   assert.equal((await run('group', group.id)).fresh, true);
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   await writeFile(join(folder, 'index.js'), 'export const key = 2');
   git(folder, 'add', 'index.js');
   const current = await manager.list();
@@ -115,6 +133,11 @@ test('Analysis reuses current graphs, keeps local output outside Git and publish
   assert.equal(git(remote, 'show', 'main:index.js'), 'export const key = 1');
   assert.equal(git(remote, 'diff', '--name-only', head, 'main'), '.ua/domain-graph.json');
   assert.equal((await run('domain')).fresh, true);
+  await writeFile(join(folder, 'index.js'), 'export const key = 4');
+  const [newDomain, newKnowledge] = await Promise.all([run('domain'), run('knowledge')]);
+  await choose(newDomain.decision.token, 'push');
+  await choose(newKnowledge.decision.token, 'push');
+  assert.deepEqual(git(remote, 'diff', '--name-only', head, 'main').split(/\r?\n/), ['.ua/domain-graph.json', '.ua/knowledge/knowledge-graph.json']);
   await manager.action('remove-group', { id: group.id });
   assert.equal((await manager.list()).groups.length, 0);
   assert.equal((await gitManager.list()).length, 2);
@@ -125,4 +148,71 @@ test('Analysis reuses current graphs, keeps local output outside Git and publish
   assert.equal(manager.progress().cancellable, false);
   await assert.rejects(cancelling, /تحلیل لغو شد/);
   assert.equal(manager.progress().message, '');
+});
+
+test('Domain and Code for separate projects complete independently and retain separate results', async (t) => {
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'understanding-parallel-'));
+  const first = join(root, 'domain-project');
+  const second = join(root, 'code-project');
+  let manager;
+  t.after(async () => {
+    manager?.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  for (const folder of [first, second]) {
+    await mkdir(folder);
+    git(folder, 'init', '-b', 'main');
+    git(folder, 'config', 'user.name', 'Fixture');
+    git(folder, 'config', 'user.email', 'fixture@example.invalid');
+    await writeFile(join(folder, 'index.js'), 'export const key = 1');
+    git(folder, 'add', '.');
+    git(folder, 'commit', '-m', 'initial');
+  }
+  await mkdir(join(first, '.ua'));
+  await store(join(first, '.ua', 'knowledge-graph.json'), graph(git(first, 'rev-parse', 'HEAD')));
+  const core = join(root, 'node_modules', '@understand-anything', 'core');
+  await mkdir(core, { recursive: true });
+  await store(join(core, 'package.json'), { type: 'module', exports: './index.mjs' });
+  await writeFile(join(core, 'index.mjs'), 'export {};');
+  const gitManager = createGitManager(join(root, 'git-projects.json'), store);
+  const domain = await gitManager.add({ path: first });
+  const code = await gitManager.add({ path: second });
+  const releases = { domain: Promise.withResolvers(), code: Promise.withResolvers() };
+  const entered = Promise.withResolvers();
+  const workspaces = new Map();
+  manager = createUnderstandingManager({
+    gitManager, store, profile: root, skillDirectory: () => null,
+    runtime: async () => ({ root, version: 'fixture' }),
+    analyze: async ({ projects, kind, scratch }) => {
+      workspaces.set(kind, scratch);
+      if (workspaces.size === 2) entered.resolve();
+      await releases[kind].promise;
+      return { ...graph(projects[0].head), kind: kind === 'code' ? 'codebase' : kind };
+    },
+  });
+  const domainRun = manager.action('run', { id: domain.id, kind: 'domain' });
+  const codeRun = manager.action('run', { id: code.id, kind: 'code' });
+  try {
+    await Promise.race([entered.promise, domainRun, codeRun]);
+    assert.equal(workspaces.size, 2);
+    assert.notEqual(workspaces.get('domain'), workspaces.get('code'));
+    assert.equal(manager.jobs().filter(({ status }) => status === 'running').length, 2);
+    releases.code.resolve();
+    const codeResult = await codeRun;
+    assert.ok(codeResult.decision.token);
+    const codeJob = manager.jobs().find(({ kind }) => kind === 'code');
+    assert.equal(manager.dismiss(codeJob.id).dismissed, true);
+    await manager.action('decision', { token: codeResult.decision.token, choice: 'local' });
+    assert.equal(manager.job(codeJob.id).reviewed, true);
+    assert.equal(manager.jobs().find(({ kind }) => kind === 'domain').status, 'running');
+    releases.domain.resolve();
+    const domainResult = await domainRun;
+    assert.notEqual(domainResult.decision.token, codeResult.decision.token);
+    assert.equal((await manager.list()).projects.find(({ id }) => id === code.id).status.code, 'ready');
+    assert.equal((await manager.list()).projects.find(({ id }) => id === domain.id).status.domain, 'ready');
+  } finally {
+    releases.domain.resolve();
+    releases.code.resolve();
+    await Promise.allSettled([domainRun, codeRun]);
+  }
 });

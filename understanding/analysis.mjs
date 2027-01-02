@@ -79,6 +79,7 @@ function analyze(ctx, instructions, schema) {
 }
 
 async function scan(ctx, project) {
+  await ctx.pause?.checkpoint();
   const file = join(ctx.scratch, 'scan.json');
   ctx.progress('در حال فهرست کردن فایل‌های پروژه…', { percentage: 0 });
   await runTool(ctx.root, '', 'scan-project.mjs', [project.path, file, '--exclude-analysis-data'], ctx.signal);
@@ -89,6 +90,7 @@ async function scan(ctx, project) {
 }
 
 async function structure(ctx, project, files) {
+  await ctx.pause?.checkpoint();
   const input = join(ctx.scratch, 'input.json');
   const output = join(ctx.scratch, 'structure.json');
   const imports = join(ctx.scratch, 'imports.json');
@@ -96,6 +98,7 @@ async function structure(ctx, project, files) {
   ctx.progress('در حال استخراج وابستگی‌ها…', { percentage: 8, fileCount: files.length });
   await runTool(ctx.root, '', 'extract-import-map.mjs', [input, imports], ctx.signal);
   const { importMap } = await read(imports);
+  await ctx.pause?.checkpoint();
   await writeFile(input, JSON.stringify({ projectRoot: project.path, batchFiles: files, batchImportData: importMap }));
   ctx.progress('در حال استخراج ساختار فایل‌ها…', { percentage: 15 });
   await runTool(ctx.root, '', 'extract-structure.mjs', [input, output], ctx.signal);
@@ -182,7 +185,9 @@ async function codeGraph(ctx, project) {
   let duration = 0;
   for (let index = 0; index < batches; index++) {
     ctx.signal?.throwIfAborted();
+    await ctx.pause?.checkpoint();
     const startedAt = Date.now();
+    const pausedAtStart = ctx.pause?.pausedMs || 0;
     ctx.progress('در حال تحلیل با Codex…', {
       percentage: 25 + 65 * index / batches,
       batch: {
@@ -206,7 +211,7 @@ async function codeGraph(ctx, project) {
     for (const item of answer.summaries) summaries.set(item.id, item.summary);
     if (batch.some((file) => !summaries.has(fileIds.get(file.path)))) throw invalid();
     relations.push(...answer.connections);
-    duration += Date.now() - startedAt;
+    duration += Date.now() - startedAt - ((ctx.pause?.pausedMs || 0) - pausedAtStart);
   }
   ctx.progress('در حال تکمیل گراف…', {
     percentage: 90, codexSteps: null, codexPlan: null,

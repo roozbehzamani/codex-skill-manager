@@ -99,11 +99,12 @@ export async function publish(project, files, message, baseline) {
   }
   await git(path, ['add', '-f', '--', ...names]);
   const changes = await git(path, ['diff', '--cached', '--name-only', '--', ...names]);
-  if (!changes) return;
+  if (!changes) return head;
   await git(path, ['commit', '--only', '-m', message.trim(), '--', ...names], 120_000)
     .catch(() => { throw blocked('کامیت خروجی انجام نشد. فایل‌های انتخاب‌شده در مخزن باقی مانده‌اند.'); });
   const commit = await git(path, ['rev-parse', 'HEAD']);
   if (await git(path, ['rev-parse', 'HEAD^']) !== head) throw blocked('تاریخچهٔ شاخه تغییر کرده است. وضعیت Git را بررسی کنید.');
   await git(path, ['push', '--', upstream.remote, commit + ':' + upstream.target], 120_000)
     .catch(() => { throw blocked('کامیت محلی ساخته شد اما پوش ناموفق بود. از Git Manager دوباره پوش کنید.'); });
+  return commit;
 }

@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
-import { executable } from '../codex.mjs';
+import { analyzeWithCodex } from './codex-analysis.mjs';
 import { git, ManagerError } from '../manager.mjs';
 import { inspectGitProject } from '../git-manager.mjs';
 
@@ -197,52 +197,11 @@ export async function runTool(root, skill, file, args, signal) {
   return stdout + stderr;
 }
 
-export async function askCodex({ cwd, scratch, prompt, schema, signal, progress }) {
-  const [command, ...prefix] = executable();
-  const args = [...prefix, 'exec', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only',
-    '--cd', cwd, '--json', '--color', 'never'];
-  if (schema) {
-    const file = join(scratch, 'response-schema.json');
-    await writeFile(file, JSON.stringify(schema));
-    args.push('--output-schema', file);
-  }
-  const child = spawn(command, [...args, '-'], {
-    cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], signal,
-    env: { ...process.env, UNDERSTAND_NO_WORKTREE_REDIRECT: '1' },
-  });
-  const { createInterface } = await import('node:readline');
-  const lines = createInterface({ input: child.stdout });
-  let answer;
-  let codexSteps = 0;
-  const completed = new Promise((resolve, reject) => {
-    child.once('error', reject);
-    child.stdin.on('error', reject);
-    child.once('close', (code) => code === 0 && answer ? resolve(answer) : reject(new Error('Codex failed')));
-  });
-  lines.on('line', (line) => {
-    let event;
-    try { event = JSON.parse(line); } catch { return; }
-    if (event.type === 'item.completed' && event.item?.type === 'agent_message') answer = event.item.text;
-    if (event.type === 'item.completed' && event.item?.type === 'command_execution') {
-      progress?.('در حال بررسی کد با Codex…', { codexSteps: ++codexSteps });
-    }
-    if (event.item?.type === 'todo_list' && Array.isArray(event.item.items) && event.item.items.length) {
-      const items = event.item.items;
-      progress?.('در حال تحلیل با Codex…', {
-        codexPlan: { total: items.length, completed: items.filter((item) => item.completed === true).length },
-      });
-    }
-  });
-  child.stdin.end(prompt);
-  const timeout = setTimeout(() => child.kill(), 30 * 60_000);
+export async function askCodex(options) {
   try {
-    const output = await completed;
-    return schema ? JSON.parse(output) : output;
+    return await analyzeWithCodex(options);
   } catch {
     throw failure('تحلیل Codex تکمیل نشد. ورود به Codex و دسترسی به پروژه را بررسی کنید.');
-  } finally {
-    clearTimeout(timeout);
-    lines.close();
   }
 }
 

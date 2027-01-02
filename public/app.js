@@ -767,7 +767,7 @@ if (window.skillDesktop) {
   $('close-update').onclick = () => $('updates').close();
   $('update-action').onclick = () => {
     const action = updateState.status === 'ready' ? 'install' : updateState.status === 'available' ? 'download' : 'check';
-    if ((state.busy || state.gitBusy || state.uaBusy) && action === 'install') return;
+    if ((state.busy || state.gitBusy || state.uaBusy || state.uaJobsActive) && action === 'install') return;
     window.skillDesktop.update(action).then(showUpdate).catch(() => showUpdate({ status: 'error' }));
   };
 }
